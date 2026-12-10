@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
 
 import java.util.EnumSet;
 
@@ -26,6 +27,15 @@ public class GoHomeGoal extends Goal {
 		return s.is(BlockTags.BEDS) && s.getBlock() instanceof BedBlock && !s.getValue(BedBlock.OCCUPIED);
 	}
 
+	/** Always sleep at the pillow end: the sleeping pose is drawn relative to the head half of the bed. */
+	private BlockPos headOf(BlockPos p) {
+		var s = mob.level().getBlockState(p);
+		if (s.getBlock() instanceof BedBlock && s.getValue(BedBlock.PART) == BedPart.FOOT) {
+			return p.relative(s.getValue(BedBlock.FACING));
+		}
+		return p;
+	}
+
 	@Override
 	public boolean canUse() {
 		if (mob.isSleeping() || mob.shouldFollowFamily() || mob.isKid() && mob.getSpousePlayer() != null) return false;
@@ -34,8 +44,18 @@ public class GoHomeGoal extends Goal {
 			return false;
 		}
 		cooldown = 60;
+		if (mob.getJob() == com.hearthfolk.entity.Job.KNIGHT) {
+			// the knight keeps watch all night: he never goes to bed, he just stays near the hamlet
+			if (!mob.isNearHome(mob.blockPosition(), 24)) {
+				bed = null;
+				spot = mob.getHome();
+				return true;
+			}
+			return false;
+		}
 		if (mob.isNightOrStorm()) {
-			bed = GoalUtil.findNearest(mob, 12, this::isFreeBed);
+			BlockPos found = GoalUtil.findNearest(mob, 12, this::isFreeBed);
+			bed = found != null ? headOf(found) : null;
 			spot = bed != null ? bed : mob.getHome();
 			return mob.distanceToSqr(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5) > 4.0;
 		}

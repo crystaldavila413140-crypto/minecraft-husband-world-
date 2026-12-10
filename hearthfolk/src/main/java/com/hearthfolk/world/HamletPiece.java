@@ -12,7 +12,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -45,6 +47,8 @@ import java.util.Set;
  */
 public class HamletPiece extends ScatteredFeaturePiece {
 	public static final int SIZE = 31;
+	/** The hamlet is wider than it is deep: three extra cottages stand on the east side. */
+	public static final int SIZE_X = 47;
 	private static final ResourceKey<LootTable> SHRINE_LOOT =
 			ResourceKey.create(Registries.LOOT_TABLE, HearthfolkMod.id("chests/shrine_offering"));
 	private static final ResourceKey<LootTable> LARDER_LOOT =
@@ -58,7 +62,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	private final List<int[]> fenceCells = new ArrayList<>();
 
 	public HamletPiece(RandomSource random, int x, int z) {
-		super(ModStructures.HAMLET_PIECE, x, 64, z, SIZE, 14, SIZE, Direction.NORTH);
+		super(ModStructures.HAMLET_PIECE, x, 64, z, SIZE_X, 14, SIZE, Direction.NORTH);
 	}
 
 	public HamletPiece(CompoundTag tag) {
@@ -153,17 +157,22 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		plaza();
 		shrine(12, 2);
 		farm();
+		pigPen();
 		// Cottage 1 (NW, door south), 2 (SW, door north), 3 (E, door west) - three different roof colours.
 		house(2, 2, Rotation.NONE, Blocks.BRICK_STAIRS, Blocks.BRICKS, Blocks.RED_BED, Blocks.PINK_BED);
 		house(2, 22, Rotation.CLOCKWISE_180, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_PLANKS, Blocks.BLUE_BED, Blocks.LIGHT_BLUE_BED);
 		house(23, 13, Rotation.CLOCKWISE_90, Blocks.ACACIA_STAIRS, Blocks.ACACIA_PLANKS, Blocks.ORANGE_BED, Blocks.YELLOW_BED);
+		house(33, 2, Rotation.NONE, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_PLANKS, Blocks.GREEN_BED, Blocks.LIME_BED);
+		house(33, 22, Rotation.CLOCKWISE_180, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICKS, Blocks.PURPLE_BED, Blocks.MAGENTA_BED);
+		house(40, 13, Rotation.CLOCKWISE_90, Blocks.BIRCH_STAIRS, Blocks.BIRCH_PLANKS, Blocks.CYAN_BED, Blocks.WHITE_BED);
+		lamps();
 		placeFences();
 		spawnFolk();
 	}
 
 	/** Flatten the whole 31x31 plot: clear trees and bumps, lay grass, fill dips with dirt. */
 	private void prepareGround() {
-		for (int x = 0; x < SIZE; x++) {
+		for (int x = 0; x < SIZE_X; x++) {
 			for (int z = 0; z < SIZE; z++) {
 				if (!inClip(x, z)) continue;
 				for (int y = 0; y <= 10; y++) {
@@ -182,7 +191,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	}
 
 	private void pathAt(int x, int z) {
-		if (x < 0 || z < 0 || x >= SIZE || z >= SIZE) return;
+		if (x < 0 || z < 0 || x >= SIZE_X || z >= SIZE) return;
 		if (get(x, -1, z).is(Blocks.GRASS_BLOCK)) set(x, -1, z, Blocks.DIRT_PATH);
 	}
 
@@ -194,11 +203,14 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	private void paths() {
 		pathLine(15, 9, 15, 29);   // shrine <-> plaza <-> south
-		pathLine(1, 15, 29, 15);   // west <-> east
+		pathLine(1, 15, 39, 15);   // west <-> east (now all the way to the new east cottages)
 		pathLine(5, 9, 5, 14);     // cottage 1 door
 		pathLine(5, 16, 5, 21);    // cottage 2 door
 		pathLine(18, 16, 22, 16);  // cottage 3 door
 		pathLine(24, 11, 24, 14);  // farm gate
+		pathLine(36, 9, 36, 14);   // cottage 4 door
+		pathLine(36, 16, 36, 21);  // cottage 5 door
+		pathLine(37, 16, 39, 16);  // cottage 6 (grandparents) door
 	}
 
 	private void plaza() {
@@ -276,6 +288,25 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		set(19, 1, 2, Blocks.HAY_BLOCK);
 		set(19, 2, 2, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH));
 		set(24, 0, 11, Blocks.LANTERN);
+	}
+
+	// ------------------------------------------------------------------ pig pen (so the hunter always has a herd)
+
+	private void pigPen() {
+		// fenced yard x 17..23, z 22..28, with a two-block opening on the north side
+		for (int x = 17; x <= 23; x++) {
+			if (x != 19 && x != 20) fence(x, 22);
+			fence(x, 28);
+		}
+		for (int z = 23; z <= 27; z++) {
+			fence(17, z);
+			fence(23, z);
+		}
+		set(22, 0, 27, Blocks.HAY_BLOCK);
+		set(22, 0, 26, Blocks.HAY_BLOCK);
+		set(18, 0, 27, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+		set(17, 1, 22, Blocks.LANTERN);
+		set(23, 1, 28, Blocks.LANTERN);
 	}
 
 	private void fence(int x, int z) {
@@ -422,23 +453,75 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	// ------------------------------------------------------------------ residents
 
+	/** A few lamp posts along the long east-west road. */
+	private void lamps() {
+		for (int x : new int[]{9, 19, 31, 37}) {
+			set(x, 0, 14, Blocks.OAK_FENCE);
+			set(x, 1, 14, Blocks.OAK_FENCE);
+			set(x, 2, 14, Blocks.LANTERN);
+		}
+	}
+
 	private void spawnFolk() {
 		Frame c1 = new Frame(2, 2, Rotation.NONE);
 		Frame c2 = new Frame(2, 22, Rotation.CLOCKWISE_180);
 		Frame c3 = new Frame(23, 13, Rotation.CLOCKWISE_90);
-		spawn(Job.WOODCUTTER, c1.world(3, 0, 3));
-		spawn(Job.HUNTER, c2.world(3, 0, 3));
-		spawn(Job.COOK, c3.world(3, 0, 3));
-		spawn(Job.FARMER, at(24, 0, 12));
+		spawn(Job.WOODCUTTER, c1.world(3, 0, 3), false);
+		spawn(Job.HUNTER, c2.world(3, 0, 3), false);
+		spawn(Job.COOK, c3.world(3, 0, 3), false);
+		spawn(Job.FARMER, at(24, 0, 12), false);
+		// and three women, one more in each cottage
+		spawn(Job.COOK, c1.world(4, 0, 4), true);
+		spawn(Job.WOODCUTTER, c2.world(4, 0, 4), true);
+		spawn(Job.FARMER, c3.world(4, 0, 4), true);
+		// two more cottages on the east side
+		Frame c4 = new Frame(33, 2, Rotation.NONE);
+		Frame c5 = new Frame(33, 22, Rotation.CLOCKWISE_180);
+		spawn(Job.WOODCUTTER, c4.world(3, 0, 3), false);
+		spawn(Job.COOK, c4.world(4, 0, 4), true);
+		spawn(Job.FARMER, c5.world(3, 0, 3), false);
+		spawn(Job.HUNTER, c5.world(4, 0, 4), true);
+		// cottage 6: the grandparents, with two little ones to look after
+		Frame c6 = new Frame(40, 13, Rotation.CLOCKWISE_90);
+		spawn(Job.ELDER, c6.world(3, 0, 3), false);
+		spawn(Job.ELDER, c6.world(4, 0, 4), true);
+		spawnKid(c6.world(3, 0, 4), false);
+		spawnKid(c6.world(4, 0, 3), true);
+		// the knight stands guard by the plaza
+		spawn(Job.KNIGHT, at(17, 0, 13), false);
+		spawnPig(at(19, 0, 25));
+		spawnPig(at(21, 0, 24));
+		spawnPig(at(20, 0, 26));
 	}
 
-	private void spawn(Job job, BlockPos pos) {
+	private void spawnPig(BlockPos pos) {
+		if (!clip.isInside(pos)) return;
+		Pig pig = EntityType.PIG.create(level.getLevel());
+		if (pig == null) return;
+		pig.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
+		pig.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+		pig.setPersistenceRequired();
+		level.addFreshEntityWithPassengers(pig);
+	}
+
+	private void spawnKid(BlockPos pos, boolean female) {
+		if (!clip.isInside(pos)) return;
+		HearthmanEntity e = ModEntities.HEARTHMAN.create(level.getLevel());
+		if (e == null) return;
+		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
+		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+		e.assignKid(pos, female);
+		e.setPersistenceRequired();
+		level.addFreshEntityWithPassengers(e);
+	}
+
+	private void spawn(Job job, BlockPos pos, boolean female) {
 		if (!clip.isInside(pos)) return; // only the chunk that owns this spot spawns him, so exactly once
 		HearthmanEntity e = ModEntities.HEARTHMAN.create(level.getLevel());
 		if (e == null) return;
 		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
 		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
-		e.assignJob(job, pos);
+		e.assignJob(job, pos, female);
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}

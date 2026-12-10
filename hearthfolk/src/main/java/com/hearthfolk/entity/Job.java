@@ -8,7 +8,11 @@ public enum Job {
 	FARMER("farmer", "Gardener"),
 	HUNTER("hunter", "Hunter"),
 	COOK("cook", "Cook"),
-	KID("kid", "Little One");
+	KID("kid", "Little One"),
+	/** Male only. Guards the hamlet against monsters (never hunts animals). Never picked at random. */
+	KNIGHT("knight", "Knight"),
+	/** Retired grandparent: no job, tells stories, chats, never marries. */
+	ELDER("elder", "Elder");
 
 	public final String id;
 	public final String title;

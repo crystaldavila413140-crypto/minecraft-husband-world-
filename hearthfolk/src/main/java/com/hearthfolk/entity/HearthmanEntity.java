@@ -64,23 +64,38 @@ public class HearthmanEntity extends PathfinderMob {
 	private static final EntityDataAccessor<Integer> DATA_JOB =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
 
+	private static final EntityDataAccessor<Boolean> DATA_FEMALE =
+			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.BOOLEAN);
+
 	public static final int AFFECTION_NEEDED = 5;
-	public static final int MIN_PIGS_BEFORE_HUNTING = 4;
+	public static final int MIN_PIGS_BEFORE_HUNTING = 2;
 	private static final int DAY = 24000;
+	/** First little one 20 minutes after the wedding, then another every 40 minutes (max three). */
+	private static final long FIRST_CHILD_TICKS = 24000L;
+	private static final long NEXT_CHILD_TICKS = 48000L;
 	private static final String[] NAMES = {
 			"Oliver", "Henry", "Theo", "Elliot", "Jasper", "Wesley", "Arlo", "Finn", "Milo", "August",
 			"Silas", "Rowan", "Callum", "Barnaby", "Hugo", "Ezra", "Felix", "Otis", "Linus", "Basil"};
+
+	private static final String[] FEMALE_NAMES = {
+			"Rosalind", "Clara", "Edith", "Iris", "Hazel", "Ivy", "Nora", "Willa", "Mabel", "Poppy",
+			"Daisy", "June", "Opal", "Fern", "Lottie", "Pearl", "Winnie", "Tilly", "Ada", "Marigold"};
 
 	private final SimpleContainer inventory = new SimpleContainer(12);
 	private UUID spouse;
 	private boolean following;
 	private int affection;
+	/** How this Hearthman feels about each neighbour: -10 (can't stand them) .. +10 (best friends). */
+	private final java.util.Map<UUID, Integer> feelings = new java.util.HashMap<>();
 	private int giftCooldown;
 	private BlockPos home;
 	private long lastGiftDay = -1;
 	private long marriedDay = -1;
 	private long lastChildDay = -1;
+	private long marriedTick = -1;
+	private long lastChildTick = -1;
 	private long birthDay = -1;
+	private long lastHerdDay = -1;
 	private boolean setupDone;
 
 	public HearthmanEntity(EntityType<? extends HearthmanEntity> type, Level level) {
@@ -105,6 +120,28 @@ public class HearthmanEntity extends PathfinderMob {
 	protected void defineSynchedData(SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(DATA_JOB, Job.WOODCUTTER.ordinal());
+		builder.define(DATA_FEMALE, false);
+	}
+
+	public boolean isFemale() {
+		return entityData.get(DATA_FEMALE);
+	}
+
+	public void setFemale(boolean female) {
+		entityData.set(DATA_FEMALE, female);
+	}
+
+	private String he() {
+		return isFemale() ? "she" : "he";
+	}
+
+	private String him() {
+		return isFemale() ? "her" : "him";
+	}
+
+	private String randomName() {
+		String[] pool = isFemale() ? FEMALE_NAMES : NAMES;
+		return pool[random.nextInt(pool.length)];
 	}
 
 	public Job getJob() {
@@ -115,6 +152,22 @@ public class HearthmanEntity extends PathfinderMob {
 		entityData.set(DATA_JOB, job.ordinal());
 	}
 
+	public boolean isElder() {
+		return getJob() == Job.ELDER;
+	}
+
+	/** Used by the hamlet generator: a child who lives in the village and grows up on their own. */
+	public void assignKid(BlockPos homePos, boolean female) {
+		setFemale(female);
+		setCustomName(Component.literal(randomName()));
+		setJob(Job.KID);
+		home = homePos;
+		birthDay = today();
+		setupDone = false;
+		setup();
+		applyScale(true);
+	}
+
 	public boolean isKid() {
 		return getJob() == Job.KID;
 	}
@@ -123,12 +176,21 @@ public class HearthmanEntity extends PathfinderMob {
 	public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
 										MobSpawnType spawnType, SpawnGroupData spawnGroupData) {
 		setJob(Job.byIndex(random.nextInt(4)));
+		setFemale(random.nextBoolean());
+		if (!isFemale() && random.nextInt(5) == 0) setJob(Job.KNIGHT);
+		else if (random.nextInt(8) == 0) setJob(Job.ELDER);
 		home = blockPosition();
 		setup();
 		return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
 	}
 
 	/** Used by the hamlet generator to make a specific villager with a specific home. */
+	public void assignJob(Job job, BlockPos homePos, boolean female) {
+		setFemale(job != Job.KNIGHT && female); // knights are always men
+		setCustomName(Component.literal(randomName()));
+		assignJob(job, homePos);
+	}
+
 	public void assignJob(Job job, BlockPos homePos) {
 		setJob(job);
 		home = homePos;
@@ -140,7 +202,7 @@ public class HearthmanEntity extends PathfinderMob {
 		if (setupDone || level().isClientSide) return;
 		setupDone = true;
 		if (home == null) home = blockPosition();
-		if (!hasCustomName()) setCustomName(Component.literal(NAMES[random.nextInt(NAMES.length)]));
+		if (!hasCustomName()) setCustomName(Component.literal(randomName()));
 		setPersistenceRequired();
 		applyJobGear();
 		applyScale(isKid());
@@ -159,8 +221,17 @@ public class HearthmanEntity extends PathfinderMob {
 			case WOODCUTTER -> new ItemStack(Items.IRON_AXE);
 			case FARMER -> new ItemStack(Items.IRON_HOE);
 			case HUNTER -> new ItemStack(Items.STONE_SWORD);
+			case KNIGHT -> new ItemStack(Items.IRON_SWORD);
 			default -> ItemStack.EMPTY;
 		};
+		boolean knight = getJob() == Job.KNIGHT;
+		AttributeInstance hp = getAttribute(Attributes.MAX_HEALTH);
+		AttributeInstance dmg = getAttribute(Attributes.ATTACK_DAMAGE);
+		boolean elder = getJob() == Job.ELDER;
+		AttributeInstance spd = getAttribute(Attributes.MOVEMENT_SPEED);
+		if (spd != null) spd.setBaseValue(elder ? 0.22 : 0.28);
+		if (hp != null) hp.setBaseValue(knight ? 40.0 : elder ? 18.0 : 24.0);
+		if (dmg != null) dmg.setBaseValue(knight ? 7.0 : 3.0);
 		setItemSlot(EquipmentSlot.MAINHAND, gear);
 		setDropChance(EquipmentSlot.MAINHAND, 0.0f);
 	}
@@ -180,16 +251,21 @@ public class HearthmanEntity extends PathfinderMob {
 		goalSelector.addGoal(1, new PanicGoal(this, 1.4) {
 			@Override
 			public boolean canUse() {
-				return !isMarried() && getJob() != Job.HUNTER && super.canUse();
+				return !isMarried() && getJob() != Job.HUNTER && getJob() != Job.KNIGHT && super.canUse();
 			}
 		});
 		goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, true));
+		goalSelector.addGoal(2, new EatGoal(this));
 		goalSelector.addGoal(3, new FollowFamilyGoal(this, 1.1));
 		goalSelector.addGoal(4, new DepositGoal(this));
 		goalSelector.addGoal(5, new CookGoal(this));
 		goalSelector.addGoal(6, new CollectItemsGoal(this));
 		goalSelector.addGoal(7, new FellTreeGoal(this));
 		goalSelector.addGoal(7, new HarvestCropsGoal(this));
+		goalSelector.addGoal(8, new NeighborGiftGoal(this));
+		goalSelector.addGoal(8, new NeighborSocialGoal(this));
+		goalSelector.addGoal(3, new KidPlayGoal(this));
+		goalSelector.addGoal(8, new ElderStoryGoal(this));
 		goalSelector.addGoal(8, new GoHomeGoal(this));
 		goalSelector.addGoal(9, new WaterAvoidingRandomStrollGoal(this, 0.8));
 		goalSelector.addGoal(10, new LookAtPlayerGoal(this, Player.class, 8.0f));
@@ -204,14 +280,15 @@ public class HearthmanEntity extends PathfinderMob {
 	private boolean shouldHunt(LivingEntity target) {
 		if (getJob() != Job.HUNTER || !isWorkTime() || shouldFollowFamily()) return false;
 		if (!(target instanceof Pig pig) || pig.isBaby() || pig.hasCustomName() || pig.isLeashed()) return false;
-		List<Pig> herd = level().getEntitiesOfClass(Pig.class, getBoundingBox().inflate(16.0), p -> !p.isBaby());
-		return herd.size() >= MIN_PIGS_BEFORE_HUNTING;
+		List<Pig> herd = level().getEntitiesOfClass(Pig.class, getBoundingBox().inflate(24.0), p -> !p.isBaby());
+		return herd.size() > MIN_PIGS_BEFORE_HUNTING - 1;
 	}
 
 	private boolean shouldDefendAgainst(LivingEntity target) {
 		if (isKid() || !(target instanceof Monster) || target instanceof Creeper) return false;
-		if (!(isMarried() || getJob() == Job.HUNTER)) return false;
-		return distanceToSqr(target) < 144.0;
+		boolean knight = getJob() == Job.KNIGHT;
+		if (!(isMarried() || getJob() == Job.HUNTER || knight)) return false;
+		return distanceToSqr(target) < (knight ? 576.0 : 144.0);
 	}
 
 	@Override
@@ -311,14 +388,69 @@ public class HearthmanEntity extends PathfinderMob {
 		return n;
 	}
 
+	public int getFeeling(UUID other) {
+		return feelings.getOrDefault(other, 0);
+	}
+
+	public void addFeeling(UUID other, int delta) {
+		feelings.put(other, net.minecraft.util.Mth.clamp(getFeeling(other) + delta, -10, 10));
+	}
+
+	public void sparks(net.minecraft.core.particles.ParticleOptions type, int count) {
+		if (level() instanceof ServerLevel sl) {
+			sl.sendParticles(type, getX(), getY() + getBbHeight() + 0.2, getZ(), count, 0.4, 0.3, 0.4, 0.02);
+		}
+	}
+
+	public boolean isHurt() {
+		return getHealth() <= getMaxHealth() * 0.75f;
+	}
+
+	/** Index of the first edible item in the pockets, or -1. */
+	public int findFoodSlot() {
+		for (int i = 0; i < inventory.getContainerSize(); i++) {
+			ItemStack s = inventory.getItem(i);
+			if (!s.isEmpty() && s.has(DataComponents.FOOD) && !dislikesItem(s)) return i;
+		}
+		return -1;
+	}
+
+	/** Eats one item from the given slot: restores health by the food's nutrition. */
+	public void eatSlot(int slot) {
+		ItemStack s = inventory.getItem(slot);
+		if (s.isEmpty() || !s.has(DataComponents.FOOD)) return;
+		int nutrition = s.get(DataComponents.FOOD).nutrition();
+		heal(Math.max(2, nutrition));
+		inventory.removeItem(slot, 1);
+		playSound(SoundEvents.GENERIC_EAT, 0.6f, 1.0f);
+		hearts(2);
+	}
+
+	public boolean likesItem(ItemStack s) {
+		return isFavorite(s);
+	}
+
+	public boolean dislikesItem(ItemStack s) {
+		if (s.isEmpty()) return false;
+		if (s.is(Items.ROTTEN_FLESH) || s.is(Items.SPIDER_EYE) || s.is(Items.POISONOUS_POTATO) || s.is(Items.PUFFERFISH)) return true;
+		return switch (getJob()) {
+			case WOODCUTTER, HUNTER, KNIGHT -> s.is(ItemTags.FLOWERS);
+			case FARMER -> s.is(Items.PORKCHOP) || s.is(Items.COOKED_PORKCHOP) || s.is(Items.BEEF) || s.is(Items.COOKED_BEEF)
+					|| s.is(Items.MUTTON) || s.is(Items.COOKED_MUTTON);
+			case COOK -> s.has(DataComponents.FOOD) && !cookResult(s).isEmpty();
+			default -> false;
+		};
+	}
+
 	public void hearts(int count) {
 		if (level() instanceof ServerLevel sl) {
 			sl.sendParticles(ParticleTypes.HEART, getX(), getY() + getBbHeight() + 0.2, getZ(), count, 0.4, 0.3, 0.4, 0.02);
 		}
 	}
 
+	/** Counts real elapsed game days (not the time-of-day clock, which /time set can rewind). */
 	private long today() {
-		return level().getDayTime() / DAY;
+		return level().getGameTime() / DAY;
 	}
 
 	private String displayName() {
@@ -342,6 +474,8 @@ public class HearthmanEntity extends PathfinderMob {
 			case HUNTER -> s.is(Items.COOKED_PORKCHOP) || s.is(Items.COOKED_BEEF) || s.is(Items.COOKED_MUTTON);
 			case COOK -> s.is(Items.CAKE) || s.is(Items.COOKIE) || s.is(ModItems.HEARTH_STEW);
 			case KID -> s.is(Items.COOKIE) || s.is(ModItems.MAPLE_SYRUP) || s.is(Items.SWEET_BERRIES);
+			case KNIGHT -> s.is(Items.GOLDEN_APPLE) || s.is(Items.COOKED_BEEF) || s.is(Items.BREAD);
+			case ELDER -> s.is(Items.PUMPKIN_PIE) || s.is(Items.CAKE) || s.is(Items.BREAD) || s.is(ModItems.MAPLE_SYRUP);
 		};
 	}
 
@@ -352,6 +486,8 @@ public class HearthmanEntity extends PathfinderMob {
 			case HUNTER -> "cooked porkchops and steak";
 			case COOK -> "cake, cookies and hearth stew";
 			case KID -> "cookies, syrup and berries";
+			case KNIGHT -> "golden apples, steak and bread";
+			case ELDER -> "pumpkin pie, cake, bread and syrup";
 		};
 	}
 
@@ -361,7 +497,8 @@ public class HearthmanEntity extends PathfinderMob {
 		ItemStack held = player.getItemInHand(hand);
 		boolean ring = held.is(ModItems.WEDDING_RING);
 		boolean gift = isGift(held);
-		if (!ring && !gift && !held.isEmpty()) return super.mobInteract(player, hand);
+		boolean book = held.is(Items.BOOK);
+		if (!ring && !gift && !book && !held.isEmpty()) return super.mobInteract(player, hand);
 		if (level().isClientSide) return InteractionResult.sidedSuccess(true);
 
 		setup();
@@ -390,7 +527,7 @@ public class HearthmanEntity extends PathfinderMob {
 		giftCooldown = 400;
 		if (!player.getAbilities().instabuild) held.shrink(1);
 		hearts(fav ? 8 : 4);
-		playSound(SoundEvents.VILLAGER_YES, 1.0f, isKid() ? 1.6f : 1.0f);
+		playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.7f, fav ? 1.5f : 1.2f);
 		String msg = fav ? "\"My favourite!\" " : "\"Thank you!\" ";
 		say(player, Component.literal(msg + displayName() + "  " + heartBar()).withStyle(ChatFormatting.LIGHT_PURPLE));
 		if (affection >= AFFECTION_NEEDED && !isKid()) {
@@ -400,6 +537,10 @@ public class HearthmanEntity extends PathfinderMob {
 	}
 
 	private void propose(Player player, ItemStack ring) {
+		if (isElder()) {
+			say(player, Component.literal(displayName() + " chuckles. \"I'm much too old for that, dear.\"").withStyle(ChatFormatting.GOLD));
+			return;
+		}
 		if (isKid()) {
 			say(player, Component.literal(displayName() + " is far too young!").withStyle(ChatFormatting.RED));
 			return;
@@ -411,9 +552,9 @@ public class HearthmanEntity extends PathfinderMob {
 			return;
 		}
 		if (affection < AFFECTION_NEEDED) {
-			say(player, Component.literal("\"I hardly know you...\"  " + heartBar() + "  (give him food or flowers first)")
+			say(player, Component.literal("\"I hardly know you...\"  " + heartBar() + "  (give " + him() + " food or flowers first)")
 					.withStyle(ChatFormatting.RED));
-			playSound(SoundEvents.VILLAGER_NO, 1.0f, 1.0f);
+			playSound(SoundEvents.PLAYER_BREATH, 0.8f, 0.9f);
 			if (level() instanceof ServerLevel sl) {
 				sl.sendParticles(ParticleTypes.ANGRY_VILLAGER, getX(), getY() + 2.0, getZ(), 3, 0.3, 0.2, 0.3, 0.0);
 			}
@@ -422,6 +563,7 @@ public class HearthmanEntity extends PathfinderMob {
 		spouse = player.getUUID();
 		following = false;
 		marriedDay = today();
+		marriedTick = level().getGameTime();
 		lastGiftDay = today();
 		if (!player.getAbilities().instabuild) ring.shrink(1);
 		setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(ModItems.WEDDING_RING));
@@ -436,16 +578,64 @@ public class HearthmanEntity extends PathfinderMob {
 							+ " the " + getJob().title + " are now married! ♥").withStyle(ChatFormatting.LIGHT_PURPLE), false);
 		}
 		player.sendSystemMessage(Component.literal("Tip: right-click " + displayName()
-				+ " with an empty hand to make him follow you or stay and work; sneak + right-click to take what he's carried.")
+				+ " with an empty hand to make " + him() + " follow you or stay and work; sneak + right-click to take what " + he() + "'s carried.")
 				.withStyle(ChatFormatting.GRAY));
 	}
 
+	/** The info card: who this is, how they're doing and how they get on with their neighbours. */
+	private void showCard(Player player) {
+		String kind = isKid() ? (isFemale() ? "girl" : "boy") : isElder() ? (isFemale() ? "grandmother" : "grandfather") : (isFemale() ? "woman" : "man");
+		int hpNow = Math.round(getHealth());
+		int hpMax = Math.round(getMaxHealth());
+		int hearts = Math.max(0, Math.min(10, Math.round(10f * getHealth() / getMaxHealth())));
+		player.sendSystemMessage(Component.literal("\u2501\u2501 " + displayName() + " \u2014 " + getJob().title + " (" + kind + ") \u2501\u2501")
+				.withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+		player.sendSystemMessage(Component.literal("Health: " + "\u2665".repeat(hearts) + "\u2661".repeat(10 - hearts) + "  " + hpNow + "/" + hpMax
+				+ (isHurt() ? "  (hungry? food helps)" : "")).withStyle(ChatFormatting.RED));
+		String status;
+		if (isKid()) status = "Child" + (spouse != null ? " of yours" : "");
+		else if (isElder()) status = "Retired and wise";
+		else if (isMarried()) status = spouse.equals(player.getUUID()) ? "Married to you \u2665" : "Married";
+		else status = "Single  " + heartBar() + " toward you";
+		player.sendSystemMessage(Component.literal("Status: " + status).withStyle(ChatFormatting.LIGHT_PURPLE));
+		player.sendSystemMessage(Component.literal("Likes: " + likes()).withStyle(ChatFormatting.GREEN));
+		String bad = dislikes();
+		if (!bad.isEmpty()) player.sendSystemMessage(Component.literal("Dislikes: " + bad).withStyle(ChatFormatting.DARK_RED));
+		java.util.Map<UUID, String> names = new java.util.HashMap<>();
+		for (HearthmanEntity e : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(64.0))) {
+			names.put(e.getUUID(), e.getName().getString());
+		}
+		StringBuilder friends = new StringBuilder();
+		StringBuilder rivals = new StringBuilder();
+		for (java.util.Map.Entry<UUID, Integer> e : feelings.entrySet()) {
+			String n = names.get(e.getKey());
+			if (n == null) continue;
+			if (e.getValue() >= 2) friends.append(friends.length() > 0 ? ", " : "").append(n).append(' ').append("\u2665".repeat(Math.min(5, e.getValue())));
+			else if (e.getValue() <= -2) rivals.append(rivals.length() > 0 ? ", " : "").append(n).append(' ').append("\u2717".repeat(Math.min(5, -e.getValue())));
+		}
+		player.sendSystemMessage(Component.literal("Friends: " + (friends.length() > 0 ? friends : "none yet")).withStyle(ChatFormatting.AQUA));
+		if (rivals.length() > 0) player.sendSystemMessage(Component.literal("Not getting along with: " + rivals).withStyle(ChatFormatting.RED));
+	}
+
+	private String dislikes() {
+		return switch (getJob()) {
+			case WOODCUTTER, HUNTER, KNIGHT -> "flowers, rotten food";
+			case FARMER -> "meat, rotten food";
+			case COOK -> "raw food, rotten food";
+			default -> "rotten food";
+		};
+	}
+
 	private void emptyHandInteract(Player player) {
+		if (player.getItemInHand(InteractionHand.MAIN_HAND).is(Items.BOOK)) {
+			showCard(player);
+			return;
+		}
 		if (spouse != null && spouse.equals(player.getUUID()) && !isKid()) {
 			if (player.isShiftKeyDown()) {
 				int moved = giveInventoryTo(player);
 				say(player, Component.literal(moved > 0
-						? displayName() + " hands over everything he's gathered."
+						? displayName() + " hands over everything " + he() + "'s gathered."
 						: displayName() + " has nothing to give right now.").withStyle(ChatFormatting.LIGHT_PURPLE));
 			} else {
 				following = !following;
@@ -457,14 +647,8 @@ public class HearthmanEntity extends PathfinderMob {
 			hearts(2);
 			return;
 		}
-		if (isKid()) {
-			say(player, Component.literal(displayName() + " giggles.  Likes: " + likes()).withStyle(ChatFormatting.YELLOW));
-			hearts(2);
-			return;
-		}
-		String status = isMarried() ? "married ♥" : heartBar();
-		say(player, Component.literal(displayName() + " the " + getJob().title + "  " + status + "  Likes: " + likes())
-				.withStyle(ChatFormatting.YELLOW));
+		if (isKid()) hearts(2);
+		showCard(player);
 	}
 
 	private String heartBar() {
@@ -497,18 +681,24 @@ public class HearthmanEntity extends PathfinderMob {
 	}
 
 	private void familyTick() {
+		// feelings slowly fade back towards neutral (every ~2 minutes)
+		if (tickCount % 2400 == 0 && !feelings.isEmpty()) {
+			feelings.replaceAll((k, v) -> v > 0 ? v - 1 : v < 0 ? v + 1 : 0);
+			feelings.values().removeIf(v -> v == 0);
+		}
 		setup();
 		if (isKid()) {
 			kidTick();
 			return;
 		}
+		if (getJob() == Job.HUNTER) tendHerd();
 		if (!isMarried()) return;
 		Player p = getSpousePlayer();
 		if (p == null) return;
 		long day = today();
 		long timeOfDay = level().getDayTime() % DAY;
 
-		// Being near your husband is lucky.
+		// Being near your spouse is lucky.
 		if (distanceToSqr(p) < 64.0 && tickCount % 100 == 0) {
 			p.addEffect(new MobEffectInstance(MobEffects.LUCK, 600, 0, true, true));
 			hearts(1);
@@ -519,11 +709,29 @@ public class HearthmanEntity extends PathfinderMob {
 			giveDailyGift(p);
 		}
 		// A new little one every few days, as long as there's a bed nearby and room in the family.
-		long years = day - marriedDay;
-		if (years >= 3 && years % 3 == 0 && day != lastChildDay && timeOfDay > 2000 && hasBedNearby() && countKids() < 3) {
-			lastChildDay = day;
+		long now = level().getGameTime();
+		if (marriedTick < 0) marriedTick = now;
+		boolean due = lastChildTick < 0 ? now - marriedTick >= FIRST_CHILD_TICKS : now - lastChildTick >= NEXT_CHILD_TICKS;
+		if (due && level().isDay() && hasBedNearby() && countKids() < 3) {
+			lastChildTick = now;
 			haveChild(p);
 		}
+	}
+
+	/** Hunters look after the herd: every couple of days a new piglet is born if a few adults are nearby. */
+	private void tendHerd() {
+		long day = today();
+		if (day == lastHerdDay || level().getDayTime() % DAY < 3000 || !(level() instanceof ServerLevel sl)) return;
+		List<Pig> pigs = level().getEntitiesOfClass(Pig.class, getBoundingBox().inflate(24.0));
+		long adults = pigs.stream().filter(p -> !p.isBaby()).count();
+		lastHerdDay = day;
+		if (adults < 2 || pigs.size() >= 8) return;
+		Pig baby = EntityType.PIG.create(sl);
+		if (baby == null) return;
+		baby.setBaby(true);
+		baby.moveTo(getX(), getY(), getZ(), random.nextFloat() * 360f, 0f);
+		sl.addFreshEntity(baby);
+		hearts(3);
 	}
 
 	private void giveDailyGift(Player p) {
@@ -543,7 +751,10 @@ public class HearthmanEntity extends PathfinderMob {
 	}
 
 	private boolean hasBedNearby() {
-		BlockPos c = getHome();
+		return bedNear(getHome()) || bedNear(blockPosition());
+	}
+
+	private boolean bedNear(BlockPos c) {
 		for (BlockPos p : BlockPos.betweenClosed(c.offset(-10, -2, -10), c.offset(10, 3, 10))) {
 			if (level().getBlockState(p).is(BlockTags.BEDS)) return true;
 		}
@@ -559,6 +770,7 @@ public class HearthmanEntity extends PathfinderMob {
 		HearthmanEntity kid = ModEntities.HEARTHMAN.create(level());
 		if (kid == null) return;
 		kid.setJob(Job.KID);
+		kid.setFemale(random.nextBoolean());
 		kid.spouse = spouse;
 		kid.birthDay = today();
 		kid.home = getHome();
@@ -574,7 +786,7 @@ public class HearthmanEntity extends PathfinderMob {
 	}
 
 	private void kidTick() {
-		if (birthDay >= 0 && today() - birthDay >= 5) growUp();
+		if (birthDay >= 0 && today() - birthDay >= 3) growUp();
 	}
 
 	private void growUp() {
@@ -611,17 +823,17 @@ public class HearthmanEntity extends PathfinderMob {
 
 	@Override
 	protected SoundEvent getAmbientSound() {
-		return SoundEvents.VILLAGER_AMBIENT;
+		return null; // quiet folk: no villager-style mumbling
 	}
 
 	@Override
 	protected SoundEvent getHurtSound(DamageSource source) {
-		return SoundEvents.VILLAGER_HURT;
+		return SoundEvents.PLAYER_HURT;
 	}
 
 	@Override
 	protected SoundEvent getDeathSound() {
-		return SoundEvents.VILLAGER_DEATH;
+		return SoundEvents.PLAYER_DEATH;
 	}
 
 	// ------------------------------------------------------------------ save / load
@@ -641,8 +853,19 @@ public class HearthmanEntity extends PathfinderMob {
 		tag.putLong("MarriedDay", marriedDay);
 		tag.putLong("LastGiftDay", lastGiftDay);
 		tag.putLong("LastChildDay", lastChildDay);
+		tag.putLong("MarriedTick", marriedTick);
+		tag.putLong("LastChildTick", lastChildTick);
+		tag.putBoolean("Female", isFemale());
 		tag.putLong("BirthDay", birthDay);
 		tag.put("HearthInv", inventory.createTag(registryAccess()));
+		net.minecraft.nbt.ListTag fl = new net.minecraft.nbt.ListTag();
+		for (java.util.Map.Entry<UUID, Integer> e : feelings.entrySet()) {
+			CompoundTag t = new CompoundTag();
+			t.putUUID("Id", e.getKey());
+			t.putInt("V", e.getValue());
+			fl.add(t);
+		}
+		tag.put("Feelings", fl);
 	}
 
 	@Override
@@ -656,7 +879,16 @@ public class HearthmanEntity extends PathfinderMob {
 		if (tag.contains("MarriedDay")) marriedDay = tag.getLong("MarriedDay");
 		if (tag.contains("LastGiftDay")) lastGiftDay = tag.getLong("LastGiftDay");
 		if (tag.contains("LastChildDay")) lastChildDay = tag.getLong("LastChildDay");
+		if (tag.contains("MarriedTick")) marriedTick = tag.getLong("MarriedTick");
+		if (tag.contains("LastChildTick")) lastChildTick = tag.getLong("LastChildTick");
+		if (tag.contains("Female")) setFemale(tag.getBoolean("Female"));
 		if (tag.contains("BirthDay")) birthDay = tag.getLong("BirthDay");
+		feelings.clear();
+		net.minecraft.nbt.ListTag fl = tag.getList("Feelings", 10);
+		for (int i = 0; i < fl.size(); i++) {
+			CompoundTag t = fl.getCompound(i);
+			if (t.hasUUID("Id")) feelings.put(t.getUUID("Id"), t.getInt("V"));
+		}
 		if (tag.contains("HearthInv")) inventory.fromTag(tag.getList("HearthInv", 10), registryAccess());
 	}
 }

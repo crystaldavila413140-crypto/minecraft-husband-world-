@@ -13,7 +13,7 @@ public final class ModEntities {
 			BuiltInRegistries.ENTITY_TYPE,
 			HearthfolkMod.id("hearthman"),
 			EntityType.Builder.of(HearthmanEntity::new, MobCategory.CREATURE)
-					.sized(0.6f, 1.95f)
+					.sized(0.6f, 1.98f)
 					.clientTrackingRange(10)
 					.build("hearthman"));
 

@@ -1,0 +1,152 @@
+package com.hearthfolk.entity.goal;
+
+import com.hearthfolk.entity.HearthmanEntity;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+
+/**
+ * Hearthfolk of any gender wander over to each other to chat, look after a hurt neighbour (by sharing food),
+ * or - when they've fallen out - squabble. Every meeting changes how they feel about each other.
+ */
+public class NeighborSocialGoal extends Goal {
+	private enum Kind {CHAT, CARE, SQUABBLE}
+
+	private final HearthmanEntity mob;
+	private HearthmanEntity other;
+	private Kind kind;
+	private int cooldown;
+	private int timer;
+	private int talk;
+
+	public NeighborSocialGoal(HearthmanEntity mob) {
+		this.mob = mob;
+		this.cooldown = 800 + mob.getRandom().nextInt(1500);
+		setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+	}
+
+	@Override
+	public boolean canUse() {
+		if (!mob.canWork()) return false;
+		if (cooldown > 0) {
+			cooldown--;
+			return false;
+		}
+		cooldown = 600 + mob.getRandom().nextInt(900);
+		if (mob.getRandom().nextInt(3) == 0) return false;
+		List<HearthmanEntity> near = mob.level().getEntitiesOfClass(HearthmanEntity.class,
+				mob.getBoundingBox().inflate(20.0, 4.0, 20.0),
+				e -> e != mob && e.isAlive() && !e.isKid() && !e.isSleeping());
+		if (near.isEmpty()) return false;
+		other = near.get(mob.getRandom().nextInt(near.size()));
+		int f = mob.getFeeling(other.getUUID());
+		if (other.isHurt() && f > -3 && mob.findFoodSlot() >= 0) {
+			kind = Kind.CARE;
+		} else if (f <= -3) {
+			if (mob.getRandom().nextBoolean()) return false; // mostly keep their distance
+			kind = Kind.SQUABBLE;
+		} else {
+			kind = Kind.CHAT;
+		}
+		return true;
+	}
+
+	@Override
+	public boolean canContinueToUse() {
+		return other != null && other.isAlive() && timer < 500 && mob.canWork();
+	}
+
+	@Override
+	public void start() {
+		timer = 0;
+		talk = 0;
+		mob.getNavigation().moveTo(other, 1.0);
+	}
+
+	@Override
+	public void stop() {
+		if (other != null && other.isAlive()) other = null;
+		other = null;
+		mob.getNavigation().stop();
+		cooldown = 2400 + mob.getRandom().nextInt(2400);
+	}
+
+	@Override
+	public void tick() {
+		timer++;
+		mob.getLookControl().setLookAt(other, 30.0f, 30.0f);
+		if (mob.distanceToSqr(other) > 6.25) {
+			if (timer % 20 == 0 || mob.getNavigation().isDone()) mob.getNavigation().moveTo(other, 1.0);
+			return;
+		}
+		// next to each other: stop and face one another for a few seconds
+		mob.getNavigation().stop();
+		other.getNavigation().stop();
+		other.getLookControl().setLookAt(mob, 30.0f, 30.0f);
+		talk++;
+		if (talk % 15 == 0) {
+			if (kind == Kind.SQUABBLE) {
+				mob.sparks(ParticleTypes.ANGRY_VILLAGER, 2);
+				other.sparks(ParticleTypes.ANGRY_VILLAGER, 2);
+			} else {
+				mob.sparks(ParticleTypes.NOTE, 1);
+				other.sparks(ParticleTypes.NOTE, 1);
+			}
+		}
+		if (talk >= 60) {
+			finish();
+			other = null;
+		}
+	}
+
+	private void finish() {
+		String a = mob.getName().getString();
+		String b = other.getName().getString();
+		switch (kind) {
+			case CHAT -> {
+				mob.addFeeling(other.getUUID(), 1);
+				other.addFeeling(mob.getUUID(), 1);
+				mob.hearts(2);
+				other.hearts(2);
+				tell(Component.literal(a + " and " + b + " stopped for a chat.").withStyle(ChatFormatting.YELLOW));
+			}
+			case CARE -> {
+				int slot = mob.findFoodSlot();
+				if (slot >= 0) {
+					ItemStack food = mob.getInventory().removeItem(slot, 1);
+					ItemStack rest = other.getInventory().addItem(food);
+					if (!rest.isEmpty()) other.spawnAtLocation(rest);
+					other.addFeeling(mob.getUUID(), 2);
+					mob.addFeeling(other.getUUID(), 1);
+					mob.hearts(3);
+					other.hearts(3);
+					mob.level().playSound(null, other.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP,
+							net.minecraft.sounds.SoundSource.NEUTRAL, 0.5f, 1.2f);
+					tell(Component.literal(a + " shared " + food.getHoverName().getString() + " with hurt " + b + ". ♥")
+							.withStyle(ChatFormatting.GREEN));
+				}
+			}
+			case SQUABBLE -> {
+				mob.addFeeling(other.getUUID(), -1);
+				other.addFeeling(mob.getUUID(), -1);
+				mob.level().playSound(null, other.blockPosition(), SoundEvents.CAT_HISS,
+						net.minecraft.sounds.SoundSource.NEUTRAL, 0.5f, 1.0f);
+				tell(Component.literal(a + " and " + b + " had a squabble.").withStyle(ChatFormatting.RED));
+			}
+		}
+	}
+
+	private void tell(Component msg) {
+		for (Player p : mob.level().getEntitiesOfClass(Player.class, mob.getBoundingBox().inflate(16.0))) {
+			p.displayClientMessage(msg, true);
+		}
+	}
+}
