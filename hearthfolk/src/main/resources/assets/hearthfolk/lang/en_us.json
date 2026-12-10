@@ -1,0 +1,13 @@
+{
+  "itemGroup.hearthfolk": "Hearthfolk",
+  "entity.hearthfolk.hearthman": "Hearthman",
+  "item.hearthfolk.hearthman_spawn_egg": "Hearthman Spawn Egg",
+  "item.hearthfolk.wedding_ring": "Wedding Ring",
+  "item.hearthfolk.maple_syrup": "Maple Syrup",
+  "item.hearthfolk.hearth_stew": "Hearth Stew",
+  "block.hearthfolk.maple_log": "Maple Log",
+  "block.hearthfolk.maple_planks": "Maple Planks",
+  "block.hearthfolk.maple_leaves": "Maple Leaves",
+  "block.hearthfolk.maple_sapling": "Maple Sapling",
+  "biome.hearthfolk.maple_hollow": "Maple Hollow"
+}

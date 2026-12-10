@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "hearthfolk:maple_log"
+    }
+  ],
+  "result": {
+    "id": "hearthfolk:maple_planks",
+    "count": 4
+  }
+}

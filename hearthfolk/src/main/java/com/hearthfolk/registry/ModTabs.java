@@ -1,0 +1,32 @@
+package com.hearthfolk.registry;
+
+import com.hearthfolk.HearthfolkMod;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+
+public final class ModTabs {
+	public static final CreativeModeTab MAIN = FabricItemGroup.builder()
+			.title(Component.translatable("itemGroup.hearthfolk"))
+			.icon(() -> new ItemStack(ModItems.WEDDING_RING))
+			.displayItems((params, output) -> {
+				output.accept(ModItems.HEARTHMAN_SPAWN_EGG);
+				output.accept(ModItems.WEDDING_RING);
+				output.accept(ModItems.MAPLE_SYRUP);
+				output.accept(ModItems.HEARTH_STEW);
+				output.accept(ModBlocks.MAPLE_LOG);
+				output.accept(ModBlocks.MAPLE_PLANKS);
+				output.accept(ModBlocks.MAPLE_LEAVES);
+				output.accept(ModBlocks.MAPLE_SAPLING);
+			})
+			.build();
+
+	public static void init() {
+		Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, HearthfolkMod.id("main"), MAIN);
+	}
+
+	private ModTabs() {}
+}

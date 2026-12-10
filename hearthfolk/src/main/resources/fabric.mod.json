@@ -1,0 +1,22 @@
+{
+	"schemaVersion": 1,
+	"id": "hearthfolk",
+	"version": "${version}",
+	"name": "Hearthfolk",
+	"description": "A cozy family mod: the Maple Hollow biome, a tiny hamlet with a hearth shrine, and the Hearthmen - who chop, farm, hunt and cook, can be courted with gifts, married with a wedding ring, and may even start a family.",
+	"authors": ["You (and Claude)"],
+	"license": "MIT",
+	"icon": "assets/hearthfolk/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.hearthfolk.HearthfolkMod"],
+		"client": ["com.hearthfolk.client.HearthfolkClient"],
+		"terrablender": ["com.hearthfolk.world.HearthfolkTerraBlender"]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
