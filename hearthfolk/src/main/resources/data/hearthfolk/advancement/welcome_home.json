@@ -1,0 +1,36 @@
+{
+  "display": {
+    "icon": {
+      "id": "hearthfolk:maple_log"
+    },
+    "title": {
+      "text": "Welcome Home"
+    },
+    "description": {
+      "text": "Walk into a Hearthfolk hamlet."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:location",
+      "conditions": {
+        "player": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "location": {
+                "structures": "hearthfolk:hamlet"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:root"
+}

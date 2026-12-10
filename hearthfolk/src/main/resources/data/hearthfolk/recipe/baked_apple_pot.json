@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "ingredient": {
+    "item": "minecraft:apple"
+  },
+  "result": {
+    "id": "minecraft:apple",
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Baked Apple",
+        "italic": false,
+        "color": "red"
+      },
+      "minecraft:food": {
+        "nutrition": 7,
+        "saturation": 6.0
+      }
+    }
+  },
+  "experience": 0.1,
+  "cookingtime": 300
+}

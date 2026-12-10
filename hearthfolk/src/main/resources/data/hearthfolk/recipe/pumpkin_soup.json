@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    {
+      "item": "minecraft:pumpkin"
+    },
+    {
+      "item": "minecraft:milk_bucket"
+    }
+  ],
+  "result": {
+    "id": "minecraft:mushroom_stew",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Pumpkin Soup",
+        "italic": false,
+        "color": "gold"
+      },
+      "minecraft:food": {
+        "nutrition": 8,
+        "saturation": 9.0
+      }
+    }
+  }
+}

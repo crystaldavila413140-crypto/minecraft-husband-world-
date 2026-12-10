@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:apple"
+    },
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "minecraft:sugar"
+    }
+  ],
+  "result": {
+    "id": "minecraft:cookie",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Apple Crumble",
+        "italic": false,
+        "color": "yellow"
+      },
+      "minecraft:food": {
+        "nutrition": 7,
+        "saturation": 7.0
+      }
+    }
+  }
+}

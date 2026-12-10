@@ -1,0 +1,7 @@
+{
+  "type": "hearthfolk:marauder_outpost",
+  "biomes": "#hearthfolk:has_marauder_outpost",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

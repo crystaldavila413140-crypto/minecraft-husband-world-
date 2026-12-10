@@ -1,0 +1,37 @@
+{
+  "display": {
+    "icon": {
+      "id": "hearthfolk:wedding_ring"
+    },
+    "title": {
+      "text": "Pop the Question"
+    },
+    "description": {
+      "text": "Offer a Wedding Ring to a Hearthman."
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:player_interacted_with_entity",
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "hearthfolk:hearthman"
+            }
+          }
+        ],
+        "item": {
+          "items": "hearthfolk:wedding_ring"
+        }
+      }
+    }
+  },
+  "parent": "hearthfolk:little_something"
+}

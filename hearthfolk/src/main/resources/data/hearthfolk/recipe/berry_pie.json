@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:sweet_berries"
+    },
+    {
+      "item": "minecraft:sweet_berries"
+    },
+    {
+      "item": "minecraft:sugar"
+    },
+    {
+      "item": "minecraft:wheat"
+    }
+  ],
+  "result": {
+    "id": "minecraft:pumpkin_pie",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Berry Pie",
+        "italic": false,
+        "color": "light_purple"
+      },
+      "minecraft:food": {
+        "nutrition": 8,
+        "saturation": 8.0
+      }
+    }
+  }
+}

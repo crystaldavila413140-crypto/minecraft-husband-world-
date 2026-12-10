@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "A  ",
+    "AA ",
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "hearthfolk:maple_planks"
+    }
+  },
+  "result": {
+    "id": "hearthfolk:maple_stairs",
+    "count": 4
+  }
+}

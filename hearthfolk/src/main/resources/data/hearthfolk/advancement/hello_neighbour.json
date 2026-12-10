@@ -1,0 +1,34 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:poppy"
+    },
+    "title": {
+      "text": "Hello, Neighbour"
+    },
+    "description": {
+      "text": "Say hello to a Hearthman."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:player_interacted_with_entity",
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "hearthfolk:hearthman"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:welcome_home"
+}

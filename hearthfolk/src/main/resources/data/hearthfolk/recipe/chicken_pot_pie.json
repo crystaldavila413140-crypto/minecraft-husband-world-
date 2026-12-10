@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:cooked_chicken"
+    },
+    {
+      "item": "minecraft:baked_potato"
+    },
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "minecraft:wheat"
+    }
+  ],
+  "result": {
+    "id": "minecraft:pumpkin_pie",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Chicken Pot Pie",
+        "italic": false,
+        "color": "yellow"
+      },
+      "minecraft:food": {
+        "nutrition": 11,
+        "saturation": 12.0
+      }
+    }
+  }
+}

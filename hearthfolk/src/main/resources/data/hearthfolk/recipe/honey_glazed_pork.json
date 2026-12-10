@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:cooked_porkchop"
+    },
+    {
+      "item": "minecraft:sugar"
+    }
+  ],
+  "result": {
+    "id": "minecraft:cooked_porkchop",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Honey-Glazed Pork",
+        "italic": false,
+        "color": "gold"
+      },
+      "minecraft:food": {
+        "nutrition": 10,
+        "saturation": 12.0
+      }
+    }
+  }
+}

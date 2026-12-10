@@ -17,12 +17,9 @@
     },
     "particle": {
       "options": {
-        "type": "minecraft:falling_dust",
-        "block_state": {
-          "Name": "hearthfolk:maple_leaves"
-        }
+        "type": "minecraft:cherry_leaves"
       },
-      "probability": 0.0045
+      "probability": 0.003
     }
   },
   "spawners": {

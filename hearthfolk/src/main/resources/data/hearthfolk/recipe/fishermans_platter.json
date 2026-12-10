@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:cooked_salmon"
+    },
+    {
+      "item": "minecraft:cooked_cod"
+    },
+    {
+      "item": "minecraft:baked_potato"
+    }
+  ],
+  "result": {
+    "id": "minecraft:cooked_salmon",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Fisherman's Platter",
+        "italic": false,
+        "color": "aqua"
+      },
+      "minecraft:food": {
+        "nutrition": 12,
+        "saturation": 13.0
+      }
+    }
+  }
+}

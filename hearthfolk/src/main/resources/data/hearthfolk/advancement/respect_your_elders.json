@@ -1,0 +1,35 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:bread"
+    },
+    "title": {
+      "text": "Respect Your Elders"
+    },
+    "description": {
+      "text": "Meet a village Elder."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:player_interacted_with_entity",
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "hearthfolk:hearthman",
+              "nbt": "{Job:6}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:hello_neighbour"
+}

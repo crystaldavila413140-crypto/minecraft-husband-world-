@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "hearthfolk:hearth_stew"
+    },
+    "title": {
+      "text": "Home Cooking"
+    },
+    "description": {
+      "text": "Make a Hearth Stew."
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "hearthfolk:hearth_stew"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:sweet_tooth"
+}

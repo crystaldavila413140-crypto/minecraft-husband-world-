@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "AAA"
+  ],
+  "key": {
+    "A": {
+      "item": "hearthfolk:maple_planks"
+    }
+  },
+  "result": {
+    "id": "hearthfolk:maple_slab",
+    "count": 6
+  }
+}

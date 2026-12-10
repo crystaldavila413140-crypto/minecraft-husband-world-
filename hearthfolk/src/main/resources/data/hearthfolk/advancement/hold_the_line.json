@@ -1,0 +1,34 @@
+{
+  "parent": "hearthfolk:knight_errant",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_axe"
+    },
+    "title": {
+      "text": "Hold the Line"
+    },
+    "description": {
+      "text": "Defeat a Marauder."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "hearthfolk:marauder"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

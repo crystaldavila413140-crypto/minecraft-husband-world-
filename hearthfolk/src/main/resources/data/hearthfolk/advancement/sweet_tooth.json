@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "hearthfolk:maple_syrup"
+    },
+    "title": {
+      "text": "Sweet Tooth"
+    },
+    "description": {
+      "text": "Make Maple Syrup."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "hearthfolk:maple_syrup"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:sap_tapper"
+}

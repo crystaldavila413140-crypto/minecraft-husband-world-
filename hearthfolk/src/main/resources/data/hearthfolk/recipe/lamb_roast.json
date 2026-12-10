@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:cooked_mutton"
+    },
+    {
+      "item": "minecraft:carrot"
+    },
+    {
+      "item": "minecraft:baked_potato"
+    }
+  ],
+  "result": {
+    "id": "minecraft:cooked_mutton",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Sunday Lamb Roast",
+        "italic": false,
+        "color": "gold"
+      },
+      "minecraft:food": {
+        "nutrition": 12,
+        "saturation": 13.0
+      }
+    }
+  }
+}

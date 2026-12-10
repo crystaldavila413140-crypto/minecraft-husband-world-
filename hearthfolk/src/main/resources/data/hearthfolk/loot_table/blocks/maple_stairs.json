@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "hearthfolk:blocks/maple_stairs",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "hearthfolk:maple_stairs"
+        }
+      ]
+    }
+  ]
+}

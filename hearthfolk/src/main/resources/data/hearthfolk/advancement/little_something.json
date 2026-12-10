@@ -1,0 +1,37 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:dandelion"
+    },
+    "title": {
+      "text": "A Little Something"
+    },
+    "description": {
+      "text": "Give a Hearthman a flower."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:player_interacted_with_entity",
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "hearthfolk:hearthman"
+            }
+          }
+        ],
+        "item": {
+          "items": "#minecraft:flowers"
+        }
+      }
+    }
+  },
+  "parent": "hearthfolk:hello_neighbour"
+}

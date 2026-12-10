@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "hearthfolk:maple_sap"
+    },
+    "title": {
+      "text": "Sap Tapper"
+    },
+    "description": {
+      "text": "Tap a Maple Log with a Glass Bottle."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "hearthfolk:maple_sap"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:maple_maker"
+}

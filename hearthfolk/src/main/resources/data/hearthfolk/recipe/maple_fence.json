@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "AWA",
+    "AWA"
+  ],
+  "key": {
+    "A": {
+      "item": "hearthfolk:maple_planks"
+    },
+    "W": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "hearthfolk:maple_fence",
+    "count": 3
+  }
+}

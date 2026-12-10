@@ -1,0 +1,35 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:ender_eye"
+    },
+    "title": {
+      "text": "Someone Is Watching"
+    },
+    "description": {
+      "text": "Meet the Stalker... he already knows you."
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:player_interacted_with_entity",
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "hearthfolk:hearthman",
+              "nbt": "{Job:7}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:hello_neighbour"
+}

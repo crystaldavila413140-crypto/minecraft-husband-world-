@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "hearthfolk:maple_planks"
+    },
+    "title": {
+      "text": "Maple Maker"
+    },
+    "description": {
+      "text": "Collect a Maple Log."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "met": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "hearthfolk:maple_log"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "hearthfolk:welcome_home"
+}

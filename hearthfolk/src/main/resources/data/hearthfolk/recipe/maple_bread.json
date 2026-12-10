@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "food",
+  "ingredients": [
+    {
+      "item": "minecraft:bread"
+    },
+    {
+      "item": "hearthfolk:maple_syrup"
+    }
+  ],
+  "result": {
+    "id": "minecraft:bread",
+    "count": 1,
+    "components": {
+      "minecraft:custom_name": {
+        "text": "Maple Bread",
+        "italic": false,
+        "color": "gold"
+      },
+      "minecraft:food": {
+        "nutrition": 8,
+        "saturation": 8.5
+      }
+    }
+  }
+}

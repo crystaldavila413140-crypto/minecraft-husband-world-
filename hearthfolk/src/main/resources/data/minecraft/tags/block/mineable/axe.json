@@ -2,6 +2,10 @@
   "replace": false,
   "values": [
     "hearthfolk:maple_log",
-    "hearthfolk:maple_planks"
+    "hearthfolk:maple_planks",
+    "hearthfolk:maple_stairs",
+    "hearthfolk:maple_slab",
+    "hearthfolk:maple_fence",
+    "hearthfolk:maple_fence_gate"
   ]
 }

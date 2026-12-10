@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:campfire_cooking",
+  "category": "food",
+  "ingredient": {
+    "item": "hearthfolk:maple_sap"
+  },
+  "result": {
+    "id": "hearthfolk:maple_syrup"
+  },
+  "experience": 0.1,
+  "cookingtime": 300
+}

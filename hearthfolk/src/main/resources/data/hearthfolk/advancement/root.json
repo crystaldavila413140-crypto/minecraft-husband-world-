@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "hearthfolk:wedding_ring"
+    },
+    "title": {
+      "text": "Hearthfolk"
+    },
+    "description": {
+      "text": "A cozy life in Maple Hollow."
+    },
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png",
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}
