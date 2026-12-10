@@ -38,6 +38,7 @@ public class GoHomeGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
+		if (mob.isStalker()) return false; // he never sleeps: he watches
 		if (mob.isSleeping() || mob.shouldFollowFamily() || mob.isKid() && mob.getSpousePlayer() != null) return false;
 		if (cooldown > 0) {
 			cooldown--;

@@ -2,6 +2,7 @@
   "itemGroup.hearthfolk": "Hearthfolk",
   "entity.hearthfolk.hearthman": "Hearthfolk",
   "item.hearthfolk.hearthman_spawn_egg": "Hearthfolk Spawn Egg",
+  "item.hearthfolk.stalker_spawn_egg": "Stalker Spawn Egg",
   "item.hearthfolk.wedding_ring": "Wedding Ring",
   "item.hearthfolk.maple_syrup": "Maple Syrup",
   "item.hearthfolk.hearth_stew": "Hearth Stew",
@@ -9,5 +10,12 @@
   "block.hearthfolk.maple_planks": "Maple Planks",
   "block.hearthfolk.maple_leaves": "Maple Leaves",
   "block.hearthfolk.maple_sapling": "Maple Sapling",
-  "biome.hearthfolk.maple_hollow": "Maple Hollow"
+  "biome.hearthfolk.maple_hollow": "Maple Hollow",
+  "block.hearthfolk.maple_stairs": "Maple Stairs",
+  "block.hearthfolk.maple_slab": "Maple Slab",
+  "block.hearthfolk.maple_fence": "Maple Fence",
+  "block.hearthfolk.maple_fence_gate": "Maple Fence Gate",
+  "item.hearthfolk.maple_sap": "Maple Sap",
+  "entity.hearthfolk.marauder": "Marauder",
+  "item.hearthfolk.marauder_spawn_egg": "Marauder Spawn Egg"
 }

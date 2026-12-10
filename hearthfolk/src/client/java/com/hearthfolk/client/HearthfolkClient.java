@@ -11,6 +11,7 @@ public class HearthfolkClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		EntityRendererRegistry.register(ModEntities.HEARTHMAN, HearthmanRenderer::new);
+		EntityRendererRegistry.register(ModEntities.MARAUDER, MarauderRenderer::new);
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.MAPLE_LEAVES, RenderType.cutoutMipped());
 		BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.MAPLE_SAPLING, RenderType.cutout());
 	}

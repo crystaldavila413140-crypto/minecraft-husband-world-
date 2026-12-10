@@ -2,6 +2,7 @@ package com.hearthfolk.registry;
 
 import com.hearthfolk.HearthfolkMod;
 import com.hearthfolk.entity.HearthmanEntity;
+import com.hearthfolk.entity.MarauderEntity;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,8 +18,17 @@ public final class ModEntities {
 					.clientTrackingRange(10)
 					.build("hearthman"));
 
+	public static final EntityType<MarauderEntity> MARAUDER = Registry.register(
+			BuiltInRegistries.ENTITY_TYPE,
+			HearthfolkMod.id("marauder"),
+			EntityType.Builder.of(MarauderEntity::new, MobCategory.MONSTER)
+					.sized(0.6f, 1.95f)
+					.clientTrackingRange(10)
+					.build("marauder"));
+
 	public static void init() {
 		FabricDefaultAttributeRegistry.register(HEARTHMAN, HearthmanEntity.createAttributes());
+		FabricDefaultAttributeRegistry.register(MARAUDER, MarauderEntity.createAttributes());
 	}
 
 	private ModEntities() {}

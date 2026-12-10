@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "hearthfolk:block/maple_planks",
+    "top": "hearthfolk:block/maple_planks",
+    "side": "hearthfolk:block/maple_planks"
+  }
+}

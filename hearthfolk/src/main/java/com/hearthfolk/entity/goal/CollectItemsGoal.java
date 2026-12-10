@@ -23,7 +23,7 @@ public class CollectItemsGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (!mob.canWork() || !mob.hasRoom()) return false;
+		if (!mob.canCollect() || !mob.hasRoom()) return false;
 		if (cooldown > 0) {
 			cooldown--;
 			return false;
@@ -31,14 +31,14 @@ public class CollectItemsGoal extends Goal {
 		cooldown = 20;
 		AABB box = mob.getBoundingBox().inflate(12.0, 4.0, 12.0);
 		List<ItemEntity> items = mob.level().getEntitiesOfClass(ItemEntity.class, box,
-				i -> i.isAlive() && mob.wantsItem(i.getItem()) && mob.isNearHome(i.blockPosition(), 28));
+				i -> i.isAlive() && mob.wantsItem(i.getItem()) && (mob.isStalker() || mob.isNearHome(i.blockPosition(), 28)));
 		target = items.stream().min(Comparator.comparingDouble(mob::distanceToSqr)).orElse(null);
 		return target != null;
 	}
 
 	@Override
 	public boolean canContinueToUse() {
-		return target != null && target.isAlive() && mob.canWork() && mob.hasRoom();
+		return target != null && target.isAlive() && mob.canCollect() && mob.hasRoom();
 	}
 
 	@Override

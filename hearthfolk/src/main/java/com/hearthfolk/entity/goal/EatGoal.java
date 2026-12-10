@@ -28,7 +28,7 @@ public class EatGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (mob.isSleeping() || mob.getTarget() != null || !mob.isHurt()) return false;
+		if (mob.isSleeping() || mob.getTarget() != null || !mob.wantsFood()) return false;
 		if (cooldown > 0) {
 			cooldown--;
 			return false;
@@ -52,7 +52,7 @@ public class EatGoal extends Goal {
 
 	@Override
 	public boolean canContinueToUse() {
-		return mob.getTarget() == null && mob.isHurt() && giveUp < 400 && (slot >= 0 || chest != null);
+		return mob.getTarget() == null && mob.stillHungry() && giveUp < 400 && (slot >= 0 || chest != null);
 	}
 
 	@Override
@@ -105,7 +105,7 @@ public class EatGoal extends Goal {
 		}
 		if (timer >= 32) {
 			mob.eatSlot(mob.findFoodSlot());
-			slot = mob.isHurt() ? mob.findFoodSlot() : -1;
+			slot = mob.stillHungry() ? mob.findFoodSlot() : -1;
 			timer = 0;
 		}
 	}

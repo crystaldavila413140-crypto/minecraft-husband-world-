@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "hearthfolk:block/maple_slab"
+    },
+    "type=top": {
+      "model": "hearthfolk:block/maple_slab_top"
+    },
+    "type=double": {
+      "model": "hearthfolk:block/maple_planks"
+    }
+  }
+}

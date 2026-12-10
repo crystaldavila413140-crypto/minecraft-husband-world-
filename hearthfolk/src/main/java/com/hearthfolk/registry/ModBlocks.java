@@ -12,7 +12,11 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.WoodType;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.grower.TreeGrower;
@@ -33,8 +37,16 @@ public final class ModBlocks {
 			new RotatedPillarBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LOG).mapColor(MapColor.COLOR_ORANGE)));
 	public static final Block MAPLE_PLANKS = register("maple_planks",
 			new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).mapColor(MapColor.COLOR_ORANGE)));
+	public static final Block MAPLE_STAIRS = register("maple_stairs",
+			new StairBlock(MAPLE_PLANKS.defaultBlockState(), BlockBehaviour.Properties.ofFullCopy(MAPLE_PLANKS)));
+	public static final Block MAPLE_SLAB = register("maple_slab",
+			new SlabBlock(BlockBehaviour.Properties.ofFullCopy(MAPLE_PLANKS)));
+	public static final Block MAPLE_FENCE = register("maple_fence",
+			new FenceBlock(BlockBehaviour.Properties.ofFullCopy(MAPLE_PLANKS)));
+	public static final Block MAPLE_FENCE_GATE = register("maple_fence_gate",
+			new FenceGateBlock(WoodType.OAK, BlockBehaviour.Properties.ofFullCopy(MAPLE_PLANKS)));
 	public static final Block MAPLE_LEAVES = register("maple_leaves",
-			new LeavesBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES).mapColor(MapColor.COLOR_ORANGE)));
+			new MapleLeavesBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES).mapColor(MapColor.COLOR_PINK)));
 	public static final Block MAPLE_SAPLING = register("maple_sapling",
 			new SaplingBlock(MAPLE_GROWER, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SAPLING)));
 
@@ -49,6 +61,10 @@ public final class ModBlocks {
 		FlammableBlockRegistry flammable = FlammableBlockRegistry.getDefaultInstance();
 		flammable.add(MAPLE_LOG, 5, 5);
 		flammable.add(MAPLE_PLANKS, 5, 20);
+		flammable.add(MAPLE_STAIRS, 5, 20);
+		flammable.add(MAPLE_SLAB, 5, 20);
+		flammable.add(MAPLE_FENCE, 5, 20);
+		flammable.add(MAPLE_FENCE_GATE, 5, 20);
 		flammable.add(MAPLE_LEAVES, 30, 60);
 		CompostingChanceRegistry.INSTANCE.add(MAPLE_LEAVES, 0.3f);
 		CompostingChanceRegistry.INSTANCE.add(MAPLE_SAPLING, 0.3f);

@@ -26,7 +26,7 @@ public class DepositGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (mob.isKid() || mob.isSleeping() || mob.shouldFollowFamily()) return false;
+		if (mob.isKid() || mob.isSleeping() || mob.shouldFollowFamily() || mob.onTrip) return false;
 		if (cooldown > 0) {
 			cooldown--;
 			return false;

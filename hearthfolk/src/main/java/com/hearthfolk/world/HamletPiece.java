@@ -2,6 +2,7 @@ package com.hearthfolk.world;
 
 import com.hearthfolk.HearthfolkMod;
 import com.hearthfolk.entity.HearthmanEntity;
+import com.hearthfolk.entity.goal.MineGoal;
 import com.hearthfolk.entity.Job;
 import com.hearthfolk.registry.ModBlocks;
 import com.hearthfolk.registry.ModEntities;
@@ -48,9 +49,13 @@ import java.util.Set;
 public class HamletPiece extends ScatteredFeaturePiece {
 	public static final int SIZE = 31;
 	/** The hamlet is wider than it is deep: three extra cottages stand on the east side. */
-	public static final int SIZE_X = 47;
+	public static final int SIZE_X = 63;
+	/** Total depth of the plot: the village itself plus the miners' hut and mine to the south. */
+	public static final int DEPTH = 72;
 	private static final ResourceKey<LootTable> SHRINE_LOOT =
 			ResourceKey.create(Registries.LOOT_TABLE, HearthfolkMod.id("chests/shrine_offering"));
+	private static final ResourceKey<LootTable> MINE_LOOT =
+			ResourceKey.create(Registries.LOOT_TABLE, HearthfolkMod.id("chests/mine_cache"));
 	private static final ResourceKey<LootTable> LARDER_LOOT =
 			ResourceKey.create(Registries.LOOT_TABLE, HearthfolkMod.id("chests/larder"));
 
@@ -62,7 +67,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	private final List<int[]> fenceCells = new ArrayList<>();
 
 	public HamletPiece(RandomSource random, int x, int z) {
-		super(ModStructures.HAMLET_PIECE, x, 64, z, SIZE_X, 14, SIZE, Direction.NORTH);
+		super(ModStructures.HAMLET_PIECE, x, 64, z, SIZE_X, 24, DEPTH, Direction.NORTH);
 	}
 
 	public HamletPiece(CompoundTag tag) {
@@ -154,7 +159,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 		prepareGround();
 		paths();
-		plaza();
+		greatHall();
 		shrine(12, 2);
 		farm();
 		pigPen();
@@ -165,7 +170,16 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		house(33, 2, Rotation.NONE, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_PLANKS, Blocks.GREEN_BED, Blocks.LIME_BED);
 		house(33, 22, Rotation.CLOCKWISE_180, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICKS, Blocks.PURPLE_BED, Blocks.MAGENTA_BED);
 		house(40, 13, Rotation.CLOCKWISE_90, Blocks.BIRCH_STAIRS, Blocks.BIRCH_PLANKS, Blocks.CYAN_BED, Blocks.WHITE_BED);
+		// two more cottages, so the village has two new streets
+		house(25, 22, Rotation.CLOCKWISE_180, Blocks.JUNGLE_STAIRS, Blocks.JUNGLE_PLANKS, Blocks.GRAY_BED, Blocks.LIGHT_GRAY_BED);
+		house(40, 2, Rotation.NONE, Blocks.CHERRY_STAIRS, Blocks.CHERRY_PLANKS, Blocks.BROWN_BED, Blocks.BLACK_BED);
+		watchtower(55, 2);
+		smithy(49, 11);
+		stable();
+		mine();
 		lamps();
+		decorations();
+		sheepPen();
 		placeFences();
 		spawnFolk();
 	}
@@ -175,7 +189,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		for (int x = 0; x < SIZE_X; x++) {
 			for (int z = 0; z < SIZE; z++) {
 				if (!inClip(x, z)) continue;
-				for (int y = 0; y <= 10; y++) {
+				for (int y = 0; y <= 20; y++) {
 					if (!get(x, y, z).isAir()) set(x, y, z, Blocks.AIR);
 				}
 				set(x, -1, z, Blocks.GRASS_BLOCK);
@@ -211,47 +225,287 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		pathLine(36, 9, 36, 14);   // cottage 4 door
 		pathLine(36, 16, 36, 21);  // cottage 5 door
 		pathLine(37, 16, 39, 16);  // cottage 6 (grandparents) door
+		pathLine(15, 20, 28, 20);  // south road to cottage 7
+		pathLine(28, 20, 28, 21);  // cottage 7 door
+		pathLine(36, 9, 43, 9);    // cottage 8 door
+		pathLine(43, 9, 43, 12);
+		pathLine(44, 9, 58, 9);    // east wing road to the watchtower
+		pathLine(52, 9, 52, 10);   // smithy door
+		pathLine(54, 9, 54, 19);   // road to the stable
 	}
 
-	private void plaza() {
-		for (int x = 12; x <= 18; x++) {
-			for (int z = 12; z <= 18; z++) {
-				if (Math.abs(x - 15) + Math.abs(z - 15) <= 4) {
-					BlockState s = switch (rand.nextInt(4)) {
-						case 0 -> Blocks.COBBLESTONE.defaultBlockState();
-						case 1 -> Blocks.GRAVEL.defaultBlockState();
-						case 2 -> Blocks.COARSE_DIRT.defaultBlockState();
-						default -> Blocks.DIRT_PATH.defaultBlockState();
-					};
-					set(x, -1, z, s);
+	// ------------------------------------------------------------------ great hall
+
+	private BlockState door(Direction facing, DoubleBlockHalf half) {
+		return Blocks.SPRUCE_DOOR.defaultBlockState().setValue(DoorBlock.FACING, facing)
+				.setValue(DoorBlock.HINGE, DoorHingeSide.LEFT).setValue(DoorBlock.OPEN, false)
+				.setValue(DoorBlock.HALF, half);
+	}
+
+	/** The village's timber longhall: central hearth, kitchen along the north wall, feasting tables, smoke hole. */
+	private void greatHall() {
+		final int X = 11, Z = 11;
+		BlockState planks = ModBlocks.MAPLE_PLANKS.defaultBlockState();
+		BlockState log = ModBlocks.MAPLE_LOG.defaultBlockState();
+		BlockState glass = Blocks.GLASS.defaultBlockState();
+		for (int hx = 0; hx <= 8; hx++) {
+			for (int hz = 0; hz <= 8; hz++) {
+				set(X + hx, -1, Z + hz, rand.nextInt(3) == 0 ? Blocks.COBBLESTONE : Blocks.STONE_BRICKS);
+				boolean edge = hx == 0 || hx == 8 || hz == 0 || hz == 8;
+				if (!edge) continue;
+				int along = (hx == 0 || hx == 8) ? hz : hx;   // position along that wall
+				boolean pillar = along == 0 || along == 2 || along == 6 || along == 8;
+				boolean window = along == 1 || along == 7;
+				for (int y = 0; y <= 4; y++) {
+					BlockState b;
+					if (pillar) b = log;
+					else if (y == 0) b = Blocks.STONE_BRICKS.defaultBlockState();
+					else if (window && (y == 1 || y == 2)) b = glass;
+					else b = planks;
+					set(X + hx, y, Z + hz, b);
 				}
 			}
 		}
-		set(15, -1, 15, Blocks.COBBLESTONE);
-		set(15, 0, 15, Blocks.CAMPFIRE.defaultBlockState()
-				.setValue(CampfireBlock.LIT, true).setValue(CampfireBlock.FACING, Direction.NORTH));
-		// benches looking at the fire
-		set(13, 0, 15, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST));
-		set(17, 0, 15, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST));
-		set(15, 0, 13, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
-		set(15, 0, 17, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
-		// kitchen corner: smoker, barrel, and the shared larder chest
-		set(13, 0, 13, Blocks.SMOKER.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
-		set(14, 0, 13, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
-		set(17, 0, 13, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH));
-		BlockPos chest = at(17, 0, 13);
-		if (clip.isInside(chest)) RandomizableContainer.setBlockEntityLootTable(level, rand, chest, LARDER_LOOT);
-		// lantern posts
-		for (int[] c : new int[][]{{12, 12}, {18, 12}, {12, 18}, {18, 18}}) {
-			set(c[0], 0, c[1], Blocks.OAK_FENCE);
-			set(c[0], 1, c[1], Blocks.OAK_FENCE);
-			set(c[0], 2, c[1], Blocks.LANTERN);
+		// a door in the middle of every wall, so the roads run straight through
+		for (int y = 0; y <= 1; y++) {
+			DoubleBlockHalf h = y == 0 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER;
+			set(X + 4, y, Z, door(Direction.NORTH, h));
+			set(X + 4, y, Z + 8, door(Direction.SOUTH, h));
+			set(X, y, Z + 4, door(Direction.WEST, h));
+			set(X + 8, y, Z + 4, door(Direction.EAST, h));
 		}
-		// a little welcome: maple saplings and flowers
-		set(11, 0, 14, ModBlocks.MAPLE_SAPLING);
-		set(19, 0, 16, ModBlocks.MAPLE_SAPLING);
-		set(14, 0, 19, Blocks.POPPY);
-		set(16, 0, 19, Blocks.DANDELION);
+		// roof: ridge along x
+		BlockState stairS = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
+		BlockState stairN = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
+		for (int k = 0; k <= 4; k++) {
+			for (int hx = -1; hx <= 9; hx++) {
+				set(X + hx, 4 + k, Z - 1 + k, stairS);
+				set(X + hx, 4 + k, Z + 9 - k, stairN);
+			}
+		}
+		for (int hx = -1; hx <= 9; hx++) {
+			if (hx == 4) continue; // the smoke hole above the hearth
+			set(X + hx, 9, Z + 4, Blocks.SPRUCE_PLANKS);
+		}
+		for (int gx : new int[]{0, 8}) {
+			for (int hz = 0; hz <= 8; hz++) set(X + gx, 4, Z + hz, planks);
+			for (int hz = 1; hz <= 7; hz++) set(X + gx, 5, Z + hz, planks);
+			for (int hz = 2; hz <= 6; hz++) set(X + gx, 6, Z + hz, planks);
+			for (int hz = 3; hz <= 5; hz++) set(X + gx, 7, Z + hz, planks);
+			set(X + gx, 8, Z + 4, planks);
+		}
+		// central hearth (a real, lit campfire - the cooks use it)
+		set(X + 4, 0, Z + 4, Blocks.CAMPFIRE.defaultBlockState()
+				.setValue(CampfireBlock.LIT, true).setValue(CampfireBlock.FACING, Direction.NORTH));
+		for (int[] c : new int[][]{{3, 4}, {5, 4}, {4, 3}, {4, 5}}) set(X + c[0], -1, Z + c[1], Blocks.POLISHED_ANDESITE);
+		// kitchen along the north wall
+		set(X + 1, 0, Z + 1, Blocks.SMOKER.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
+		set(X + 2, 0, Z + 1, Blocks.FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
+		set(X + 6, 0, Z + 1, Blocks.CRAFTING_TABLE);
+		set(X + 7, 0, Z + 1, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH));
+		BlockPos chest = at(X + 7, 0, Z + 1);
+		if (clip.isInside(chest)) RandomizableContainer.setBlockEntityLootTable(level, rand, chest, LARDER_LOOT);
+		set(X + 7, 0, Z + 2, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		set(X + 1, 0, Z + 2, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+		set(X + 1, 1, Z + 1, Blocks.LANTERN);
+		// feasting tables, with benches and candles
+		BlockState bench = Blocks.SPRUCE_STAIRS.defaultBlockState();
+		for (int hx : new int[]{2, 3, 5, 6}) {
+			set(X + hx, 0, Z + 6, Blocks.DARK_OAK_PLANKS);
+			set(X + hx, 0, Z + 7, bench.setValue(StairBlock.FACING, Direction.SOUTH));
+			set(X + hx, 0, Z + 5, bench.setValue(StairBlock.FACING, Direction.NORTH));
+		}
+		BlockState candle = Blocks.RED_CANDLE.defaultBlockState().setValue(CandleBlock.LIT, true).setValue(CandleBlock.CANDLES, 2);
+		set(X + 3, 1, Z + 6, candle);
+		set(X + 5, 1, Z + 6, candle);
+		set(X + 2, 1, Z + 6, Blocks.POTTED_RED_TULIP);
+		set(X + 6, 1, Z + 6, Blocks.POTTED_CORNFLOWER);
+		// red runner down the middle
+		for (int hz = 2; hz <= 7; hz++) if (hz != 4) set(X + 4, 0, Z + hz, Blocks.RED_CARPET);
+		// banners and lanterns
+		for (int hz : new int[]{2, 6}) {
+			set(X + 1, 2, Z + hz, Blocks.RED_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.EAST));
+			set(X + 7, 2, Z + hz, Blocks.RED_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.WEST));
+		}
+		BlockState hang = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+		set(X + 2, 8, Z + 4, hang);
+		set(X + 6, 8, Z + 4, hang);
+		// outside: a lantern post by each of the doors
+		for (int[] c : new int[][]{{3, -1}, {5, 9}, {-1, 5}, {9, 3}}) {
+			set(X + c[0], 0, Z + c[1], Blocks.OAK_FENCE);
+			set(X + c[0], 1, Z + c[1], Blocks.OAK_FENCE);
+			set(X + c[0], 2, Z + c[1], Blocks.LANTERN);
+		}
+	}
+
+	// ------------------------------------------------------------------ watchtower
+
+	private BlockState stoneMix() {
+		return switch (rand.nextInt(5)) {
+			case 0 -> Blocks.MOSSY_STONE_BRICKS.defaultBlockState();
+			case 1 -> Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
+			default -> Blocks.STONE_BRICKS.defaultBlockState();
+		};
+	}
+
+	/** A tall stone watchtower with ladders, lookout floors, a bell and a flag. */
+	private void watchtower(int fx, int fz) {
+		Frame f = new Frame(fx, fz, Rotation.NONE);
+		BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
+		for (int x = 0; x <= 6; x++) {
+			for (int z = 0; z <= 6; z++) {
+				f.set(x, -1, z, Blocks.STONE_BRICKS);
+				boolean edge = x == 0 || x == 6 || z == 0 || z == 6;
+				if (edge) {
+					for (int y = 0; y <= 10; y++) f.set(x, y, z, y == 0 ? Blocks.COBBLESTONE.defaultBlockState() : stoneMix());
+				}
+				// floors at y=3 and y=7, roof platform at y=11 (a hole where the ladder passes)
+				boolean hole = x == 1 && z == 3;
+				if (!hole) {
+					if (!edge) {
+						f.set(x, 3, z, Blocks.SPRUCE_PLANKS);
+						f.set(x, 7, z, Blocks.SPRUCE_PLANKS);
+					}
+					f.set(x, 11, z, edge ? stoneMix() : Blocks.SPRUCE_PLANKS.defaultBlockState());
+				}
+			}
+		}
+		// battlements
+		for (int x = 0; x <= 6; x++) {
+			for (int z = 0; z <= 6; z++) {
+				boolean edge = x == 0 || x == 6 || z == 0 || z == 6;
+				if (!edge) continue;
+				boolean corner = (x == 0 || x == 6) && (z == 0 || z == 6);
+				if ((x + z) % 2 == 0 || corner) f.set(x, 12, z, Blocks.STONE_BRICKS);
+				if (corner) f.set(x, 13, z, Blocks.STONE_BRICK_SLAB);
+			}
+		}
+		// ladder up the west wall inside
+		for (int y = 0; y <= 12; y++) {
+			f.set(1, y, 3, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.EAST));
+		}
+		// door (south) and arrow slits
+		f.set(3, 0, 6, door(Direction.SOUTH, DoubleBlockHalf.LOWER));
+		f.set(3, 1, 6, door(Direction.SOUTH, DoubleBlockHalf.UPPER));
+		int[][] slits = {{3, 5, 0}, {3, 5, 6}, {6, 5, 3}, {0, 5, 5}, {3, 9, 0}, {3, 9, 6}, {6, 9, 3}, {0, 9, 5}, {6, 9, 1}};
+		for (int[] w : slits) f.set(w[0], w[1], w[2], Blocks.IRON_BARS);
+		// furnishing, bottom to top
+		f.set(5, 0, 1, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		f.set(5, 0, 2, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		f.set(3, 2, 3, lantern);
+		f.set(5, 4, 5, Blocks.CRAFTING_TABLE);
+		f.set(5, 4, 1, Blocks.BOOKSHELF);
+		f.set(5, 5, 1, Blocks.BOOKSHELF);
+		for (int x = 2; x <= 4; x++) for (int z = 2; z <= 4; z++) f.set(x, 4, z, Blocks.RED_CARPET);
+		f.set(3, 6, 3, lantern);
+		f.set(5, 8, 5, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		f.set(3, 10, 3, lantern);
+		f.set(3, 2, 1, Blocks.RED_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.SOUTH));
+		// the lookout: a bell and a flag
+		f.set(5, 12, 5, Blocks.BELL.defaultBlockState().setValue(BellBlock.ATTACHMENT, net.minecraft.world.level.block.state.properties.BellAttachType.FLOOR));
+		for (int y = 12; y <= 16; y++) f.set(3, y, 3, Blocks.OAK_FENCE);
+		f.set(4, 16, 3, Blocks.RED_WOOL);
+		f.set(5, 16, 3, Blocks.WHITE_WOOL);
+		f.set(4, 15, 3, Blocks.RED_WOOL);
+		f.set(5, 15, 3, Blocks.WHITE_WOOL);
+		// a torch-lit base
+		f.set(2, 0, 7, Blocks.OAK_FENCE);
+		f.set(2, 1, 7, Blocks.OAK_FENCE);
+		f.set(2, 2, 7, Blocks.LANTERN);
+		f.set(4, 0, 7, Blocks.OAK_FENCE);
+		f.set(4, 1, 7, Blocks.OAK_FENCE);
+		f.set(4, 2, 7, Blocks.LANTERN);
+	}
+
+	// ------------------------------------------------------------------ smithy
+
+	private void smithy(int fx, int fz) {
+		Frame f = new Frame(fx, fz, Rotation.CLOCKWISE_180); // door faces the road to the north
+		BlockState log = Blocks.DARK_OAK_LOG.defaultBlockState();
+		BlockState glass = Blocks.GLASS.defaultBlockState();
+		for (int x = 0; x <= 6; x++) {
+			for (int z = 0; z <= 6; z++) {
+				f.set(x, -1, z, Blocks.COBBLESTONE);
+				boolean edge = x == 0 || x == 6 || z == 0 || z == 6;
+				if (!edge) continue;
+				boolean corner = (x == 0 || x == 6) && (z == 0 || z == 6);
+				for (int y = 0; y <= 3; y++) {
+					f.set(x, y, z, corner ? log : (y == 0 ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.STONE_BRICKS.defaultBlockState()));
+				}
+				if (z == 0 || z == 6) f.set(x, 4, z, corner ? log : Blocks.STONE_BRICKS.defaultBlockState());
+			}
+		}
+		for (int[] w : new int[][]{{0, 3}, {6, 3}, {2, 0}, {4, 0}}) {
+			f.set(w[0], 1, w[1], glass);
+			f.set(w[0], 2, w[1], glass);
+		}
+		f.set(3, 0, 6, door(Direction.SOUTH, DoubleBlockHalf.LOWER));
+		f.set(3, 1, 6, door(Direction.SOUTH, DoubleBlockHalf.UPPER));
+		BlockState roof = Blocks.DEEPSLATE_BRICK_STAIRS.defaultBlockState();
+		for (int k = 0; k <= 3; k++) {
+			for (int x = -1; x <= 7; x++) {
+				f.set(x, 4 + k, -1 + k, roof.setValue(StairBlock.FACING, Direction.SOUTH));
+				f.set(x, 4 + k, 7 - k, roof.setValue(StairBlock.FACING, Direction.NORTH));
+			}
+		}
+		for (int x = -1; x <= 7; x++) f.set(x, 7, 3, Blocks.DEEPSLATE_BRICKS);
+		for (int gx : new int[]{0, 6}) {
+			for (int z = 0; z <= 6; z++) f.set(gx, 4, z, Blocks.STONE_BRICKS);
+			for (int z = 1; z <= 5; z++) f.set(gx, 5, z, Blocks.STONE_BRICKS);
+			for (int z = 2; z <= 4; z++) f.set(gx, 6, z, Blocks.STONE_BRICKS);
+		}
+		// forge corner: furnaces under a stone chimney
+		BlockState furnaceFace = Blocks.FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH)
+				.setValue(AbstractFurnaceBlock.LIT, true);
+		f.set(1, 0, 1, furnaceFace);
+		f.set(2, 0, 1, Blocks.BLAST_FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH)
+				.setValue(AbstractFurnaceBlock.LIT, true));
+		f.set(3, 0, 1, Blocks.SMITHING_TABLE);
+		f.set(4, 0, 1, Blocks.GRINDSTONE.defaultBlockState()
+				.setValue(GrindstoneBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR)
+				.setValue(GrindstoneBlock.FACING, Direction.SOUTH));
+		f.set(5, 0, 1, Blocks.ANVIL.defaultBlockState().setValue(AnvilBlock.FACING, Direction.EAST));
+		f.set(1, 0, 2, Blocks.LAVA_CAULDRON);
+		f.set(5, 0, 2, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+		f.set(1, 0, 5, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		f.set(5, 0, 5, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH));
+		f.set(3, 3, 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		f.set(1, 1, 1, Blocks.LANTERN);
+		// weapon rack outside: a shield-bearing fence
+		f.set(5, 0, 7, Blocks.OAK_FENCE);
+		f.set(5, 1, 7, Blocks.OAK_FENCE);
+		f.set(5, 2, 7, Blocks.LANTERN);
+	}
+
+	// ------------------------------------------------------------------ stable
+
+	private void stable() {
+		// paddock x48..60, z20..28, gate in the north fence
+		for (int x = 48; x <= 60; x++) {
+			if (x != 53 && x != 54) fence(x, 20);
+			fence(x, 28);
+		}
+		for (int z = 21; z <= 27; z++) {
+			fence(48, z);
+			fence(60, z);
+		}
+		// open shed along the south side
+		BlockState log = ModBlocks.MAPLE_LOG.defaultBlockState();
+		for (int x : new int[]{49, 53, 57}) {
+			for (int z : new int[]{26, 27}) {
+				if (x == 53 && z == 26) continue;
+				for (int y = 0; y <= 2; y++) set(x, y, z, log);
+			}
+		}
+		for (int x = 49; x <= 57; x++) {
+			for (int z = 25; z <= 27; z++) set(x, 3, z, Blocks.SPRUCE_SLAB);
+		}
+		for (int x : new int[]{50, 51, 55, 56}) set(x, 0, 27, Blocks.HAY_BLOCK);
+		set(52, 0, 27, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+		set(54, 0, 27, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+		set(51, 2, 26, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		set(56, 2, 26, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		set(53, 1, 20, Blocks.LANTERN);
 	}
 
 	// ------------------------------------------------------------------ farm
@@ -453,9 +707,121 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	// ------------------------------------------------------------------ residents
 
+	// ------------------------------------------------------------------ decorations (so the village feels lived in)
+
+	private static final Block[] WILDFLOWERS = {Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.ALLIUM,
+			Blocks.AZURE_BLUET, Blocks.OXEYE_DAISY, Blocks.PINK_TULIP, Blocks.RED_TULIP, Blocks.LILY_OF_THE_VALLEY,
+			Blocks.BLUE_ORCHID};
+
+	private boolean freeGrass(int x, int z) {
+		return x >= 0 && z >= 0 && x < SIZE_X && z < SIZE && get(x, -1, z).is(Blocks.GRASS_BLOCK) && get(x, 0, z).isAir();
+	}
+
+	private void flowerBed(int x0, int z0, int x1, int z1) {
+		for (int x = x0; x <= x1; x++) {
+			for (int z = z0; z <= z1; z++) {
+				if (freeGrass(x, z) && rand.nextInt(100) < 65) set(x, 0, z, WILDFLOWERS[rand.nextInt(WILDFLOWERS.length)]);
+			}
+		}
+	}
+
+	/** A small village well: stone rim, water, four posts and a little roof with a lantern. */
+	private void well(int cx, int cz) {
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) {
+				set(cx + dx, -1, cz + dz, Blocks.COBBLESTONE);
+				boolean corner = Math.abs(dx) == 1 && Math.abs(dz) == 1;
+				if (dx == 0 && dz == 0) {
+					set(cx, -1, cz, Blocks.WATER);
+				} else if (corner) {
+					for (int y = 0; y <= 2; y++) set(cx + dx, y, cz + dz, Blocks.OAK_FENCE);
+				} else {
+					set(cx + dx, 0, cz + dz, Blocks.COBBLESTONE_SLAB);
+				}
+				set(cx + dx, 3, cz + dz, Blocks.SPRUCE_SLAB);
+			}
+		}
+		set(cx, 2, cz, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+	}
+
+	/** A little market stall: striped awning, counter and wares. */
+	private void stall(int x, int z, Block wool1, Block wool2) {
+		for (int dx = 0; dx <= 2; dx += 2) {
+			for (int dz = 0; dz <= 1; dz++) {
+				for (int y = 0; y <= 2; y++) set(x + dx, y, z + dz, Blocks.OAK_FENCE);
+			}
+		}
+		for (int dx = 0; dx <= 2; dx++) {
+			for (int dz = 0; dz <= 1; dz++) set(x + dx, 3, z + dz, (dx + dz) % 2 == 0 ? wool1 : wool2);
+		}
+		Block[] wares = {Blocks.HAY_BLOCK, Blocks.MELON, Blocks.PUMPKIN, Blocks.BARREL};
+		set(x + 1, 0, z, wares[rand.nextInt(wares.length)]);
+		set(x + 1, 0, z + 1, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		set(x + 1, 1, z + 1, Blocks.POTTED_CORNFLOWER);
+		set(x + 1, 2, z, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+	}
+
+	/** A small maple tree with its leaves set to persist (so it never decays away). */
+	private void tree(int x, int z) {
+		if (!freeGrass(x, z)) return;
+		BlockState leaves = ModBlocks.MAPLE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+		for (int y = 0; y <= 4; y++) set(x, y, z, ModBlocks.MAPLE_LOG);
+		for (int y = 3; y <= 6; y++) {
+			int r = y <= 4 ? 2 : (y == 5 ? 1 : 0);
+			for (int dx = -r; dx <= r; dx++) {
+				for (int dz = -r; dz <= r; dz++) {
+					if (r == 2 && Math.abs(dx) == 2 && Math.abs(dz) == 2) continue;
+					if (dx == 0 && dz == 0 && y <= 4) continue;
+					if (get(x + dx, y, z + dz).isAir()) set(x + dx, y, z + dz, leaves);
+				}
+			}
+		}
+	}
+
+	private void decorations() {
+		well(8, 12);
+		stall(29, 9, Blocks.RED_WOOL, Blocks.WHITE_WOOL);
+		stall(41, 24, Blocks.BLUE_WOOL, Blocks.WHITE_WOOL);
+		stall(6, 17, Blocks.YELLOW_WOOL, Blocks.WHITE_WOOL);
+		flowerBed(9, 3, 11, 8);
+		flowerBed(29, 3, 32, 7);
+		flowerBed(41, 11, 45, 12);
+		flowerBed(24, 29, 31, 30);
+		flowerBed(9, 20, 11, 21);
+		flowerBed(1, 10, 4, 13);
+		flowerBed(56, 11, 61, 12);
+		flowerBed(48, 29, 56, 30);
+		for (int[] t : new int[][]{{8, 9}, {31, 12}, {43, 21}, {20, 29}, {32, 20}, {8, 19}, {44, 29}, {46, 10}, {22, 10}, {60, 13}, {47, 20}, {61, 25}}) {
+			tree(t[0], t[1]);
+		}
+		// hay bales and crates by the farm, benches along the roads
+		set(20, 0, 8, Blocks.HAY_BLOCK);
+		set(20, 0, 9, Blocks.HAY_BLOCK);
+		set(28, 0, 11, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		set(30, 0, 14, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+		set(34, 0, 16, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+		set(10, 0, 14, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+		set(21, 0, 19, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+	}
+
+	/** Sheep and cows for the village, in a pen of their own south of the cottages. */
+	private void sheepPen() {
+		for (int x = 9; x <= 14; x++) {
+			if (x != 11 && x != 12) fence(x, 23);
+			fence(x, 28);
+		}
+		for (int z = 24; z <= 27; z++) {
+			fence(9, z);
+			fence(14, z);
+		}
+		set(13, 0, 27, Blocks.HAY_BLOCK);
+		set(10, 0, 27, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+		set(9, 1, 23, Blocks.LANTERN);
+	}
+
 	/** A few lamp posts along the long east-west road. */
 	private void lamps() {
-		for (int x : new int[]{9, 19, 31, 37}) {
+		for (int x : new int[]{9, 21, 31, 37, 47, 57}) {
 			set(x, 0, 14, Blocks.OAK_FENCE);
 			set(x, 1, 14, Blocks.OAK_FENCE);
 			set(x, 2, 14, Blocks.LANTERN);
@@ -487,11 +853,334 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		spawn(Job.ELDER, c6.world(4, 0, 4), true);
 		spawnKid(c6.world(3, 0, 4), false);
 		spawnKid(c6.world(4, 0, 3), true);
+		// somebody is lurking just outside the south edge, watching the village (and whoever walks in)
+		spawn(Job.STALKER, at(12, 0, 29), false);
 		// the knight stands guard by the plaza
-		spawn(Job.KNIGHT, at(17, 0, 13), false);
+		spawn(Job.KNIGHT, at(21, 0, 12), false);
+		// two more cottages: south-east (7) and far north-east (8)
+		Frame c7 = new Frame(25, 22, Rotation.CLOCKWISE_180);
+		Frame c8 = new Frame(40, 2, Rotation.NONE);
+		spawn(Job.FARMER, c7.world(3, 0, 3), false);
+		spawn(Job.WOODCUTTER, c7.world(4, 0, 4), true);
+		spawn(Job.COOK, c8.world(3, 0, 3), false);
+		spawn(Job.HUNTER, c8.world(4, 0, 4), true);
+		// a second knight guards the east end of the road
+		spawn(Job.KNIGHT, at(38, 0, 17), false);
+		// the great hall's own cooks, the tower guard, the smith's knight and the stable hand
+		spawn(Job.COOK, at(13, 0, 14), false);
+		spawn(Job.COOK, at(17, 0, 14), true);
+		spawn(Job.KNIGHT, at(58, 0, 6), false);
+		spawn(Job.BLACKSMITH, at(52, 0, 14), false);
+		spawn(Job.BLACKSMITH, at(53, 0, 15), true);
+		// three cave miners bunk in the great hall and walk down the village mine together
+		spawnMiner(at(15, 0, 13), false);
+		spawnMiner(at(14, 0, 13), false);
+		spawnMiner(at(16, 0, 13), true);
+		spawn(Job.FARMER, at(53, 0, 23), true);
+		spawnAnimal(EntityType.HORSE, at(51, 0, 24));
+		spawnAnimal(EntityType.HORSE, at(56, 0, 25));
+		// farm animals
+		spawnAnimal(EntityType.SHEEP, at(10, 0, 25));
+		spawnAnimal(EntityType.SHEEP, at(12, 0, 26));
+		spawnAnimal(EntityType.SHEEP, at(13, 0, 25));
+		spawnAnimal(EntityType.COW, at(11, 0, 27));
+		spawnAnimal(EntityType.COW, at(12, 0, 24));
+		spawnAnimal(EntityType.CHICKEN, at(10, 0, 15));
+		spawnAnimal(EntityType.CHICKEN, at(11, 0, 16));
+		spawnAnimal(EntityType.CHICKEN, at(31, 0, 11));
+		spawnAnimal(EntityType.CHICKEN, at(30, 0, 12));
 		spawnPig(at(19, 0, 25));
 		spawnPig(at(21, 0, 24));
 		spawnPig(at(20, 0, 26));
+	}
+
+	// ------------------------------------------------------------------ the village mine
+
+	/** A miners' hut south of the village, a long stair down, and a lantern-lit ore chamber underneath. */
+	private void mine() {
+		// flatten the hut yard (the village flattening only covers the first 31 rows)
+		for (int x = 11; x <= 31; x++) {
+			for (int z = 31; z <= 41; z++) {
+				if (!inClip(x, z)) continue;
+				for (int y = 0; y <= 8; y++) {
+					if (!get(x, y, z).isAir()) set(x, y, z, Blocks.AIR);
+				}
+				set(x, -1, z, Blocks.GRASS_BLOCK);
+				for (int y = -2; y >= -9; y--) {
+					BlockState st = get(x, y, z);
+					boolean hollow = st.isAir() || !st.getFluidState().isEmpty() || st.is(BlockTags.LEAVES)
+							|| st.is(BlockTags.REPLACEABLE) || st.is(BlockTags.LOGS);
+					if (!hollow) break;
+					set(x, y, z, Blocks.DIRT);
+				}
+			}
+		}
+		// a path from the village road down to the hut door
+		for (int z = 16; z <= 31; z++) {
+			if (get(25, -1, z).is(Blocks.GRASS_BLOCK)) set(25, -1, z, Blocks.DIRT_PATH);
+		}
+		hut();
+		pond();
+		// upper level, lower level, side tunnels (built before the stairs so the stairs can cut through)
+		cavern(13, 37, -16, -9, 52, 70, false);
+		cavern(13, 37, -30, -23, 52, 70, true);
+		furnishUpper();
+		furnishLower();
+		tunnel(3, 13, 57, -16, false, true);
+		tunnel(3, 13, 66, -16, false, false);
+		tunnel(37, 47, 57, -16, false, false);
+		tunnel(37, 47, 66, -16, false, true);
+		tunnel(3, 13, 57, -30, true, false);
+		tunnel(37, 47, 66, -30, true, true);
+		stairs();
+		ramp();
+	}
+
+	/** A little washing pond at the edge of the hut yard, where grubby villagers can take a quick dip. */
+	private void pond() {
+		for (int x = 14; x <= 18; x++) {
+			for (int z = 34; z <= 36; z++) set(x, -1, z, Blocks.WATER);
+		}
+		for (int x = 13; x <= 19; x++) {
+			for (int z = 33; z <= 37; z++) {
+				boolean edge = x == 13 || x == 19 || z == 33 || z == 37;
+				if (edge && ((x + z) % 2 == 0)) set(x, -1, z, Blocks.STONE_BRICKS);
+			}
+		}
+		set(15, 0, 35, Blocks.LILY_PAD);
+		set(13, 0, 32, Blocks.SPRUCE_FENCE);
+		set(13, 1, 32, Blocks.LANTERN);
+		set(19, 0, 32, Blocks.SPRUCE_FENCE);
+		set(19, 1, 32, Blocks.LANTERN);
+	}
+
+	private void hut() {
+		for (int x = 22; x <= 28; x++) {
+			for (int z = 32; z <= 38; z++) {
+				set(x, -1, z, Blocks.STONE_BRICKS);
+				boolean edge = x == 22 || x == 28 || z == 32 || z == 38;
+				boolean corner = (x == 22 || x == 28) && (z == 32 || z == 38);
+				for (int y = 0; y <= 2; y++) {
+					if (corner) set(x, y, z, Blocks.SPRUCE_LOG);
+					else if (edge) set(x, y, z, y == 1 && (x + z) % 2 == 0 ? Blocks.GLASS_PANE : Blocks.SPRUCE_PLANKS);
+					else set(x, y, z, Blocks.AIR);
+				}
+				set(x, 3, z, Blocks.STONE_BRICK_SLAB);
+			}
+		}
+		// doorways north (village side) and south (stairs side)
+		for (int y = 0; y <= 1; y++) {
+			set(25, y, 32, Blocks.AIR);
+			set(25, y, 38, Blocks.AIR);
+		}
+		set(25, 2, 32, Blocks.SPRUCE_PLANKS);
+		set(25, 2, 38, Blocks.SPRUCE_PLANKS);
+		// supplies
+		set(23, 0, 33, Blocks.BARREL);
+		set(24, 0, 33, Blocks.BARREL);
+		set(27, 0, 33, Blocks.CHEST);
+		set(23, 0, 37, Blocks.CRAFTING_TABLE);
+		set(27, 0, 37, Blocks.FURNACE.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+		set(26, 0, 37, Blocks.BLAST_FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.NORTH));
+		set(23, 0, 34, Blocks.BARREL);
+		set(23, 0, 35, Blocks.BARREL);
+		set(27, 0, 34, Blocks.BARREL);
+		set(24, 0, 37, Blocks.SPRUCE_FENCE);
+		set(24, 1, 37, Blocks.LANTERN);
+		set(25, 2, 35, Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true));
+		// a lantern beside each doorway and a signpost-ish fence by the road
+		set(24, 0, 31, Blocks.SPRUCE_FENCE);
+		set(24, 1, 31, Blocks.LANTERN);
+		set(26, 0, 31, Blocks.SPRUCE_FENCE);
+		set(26, 1, 31, Blocks.LANTERN);
+	}
+
+	private void stairs() {
+		BlockState step = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
+		for (int i = 0; i <= 13; i++) {
+			int z = 39 + i;
+			int y = -1 - i;
+			for (int x = 23; x <= 27; x++) {
+				boolean wall = x == 23 || x == 27;
+				for (int h = 1; h <= 3; h++) set(x, y + h, z, wall ? Blocks.STONE_BRICKS : Blocks.AIR);
+				set(x, y, z, wall ? Blocks.STONE_BRICKS.defaultBlockState() : step);
+				if (wall) {
+					for (int d = 1; d <= 2; d++) {
+						if (get(x, y - d, z).isAir()) set(x, y - d, z, Blocks.STONE_BRICKS);
+					}
+				}
+				if (!wall && i >= 5) set(x, y + 4, z, Blocks.STONE_BRICKS);
+			}
+			if (i >= 3 && i % 4 == 3) set(24, y + 3, z, Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true));
+			// under-step support
+			for (int x = 24; x <= 26; x++) {
+				if (get(x, y - 1, z).isAir()) set(x, y - 1, z, Blocks.STONE_BRICKS);
+			}
+		}
+		// the stairs finish inside the chamber wall: open it up
+		for (int x = 24; x <= 26; x++) {
+			for (int y = -13; y <= -10; y++) set(x, y, 52, Blocks.AIR);
+		}
+	}
+
+	/** A sealed stone cavern (shell box x0..x1, y0..y1, z0..z1) with an air interior and ore in its walls. */
+	private void cavern(int x0, int x1, int y0, int y1, int z0, int z1, boolean deep) {
+		BlockState filler = deep ? Blocks.DEEPSLATE.defaultBlockState() : Blocks.STONE.defaultBlockState();
+		BlockState accent = deep ? Blocks.TUFF.defaultBlockState() : Blocks.ANDESITE.defaultBlockState();
+		for (int x = x0; x <= x1; x++) {
+			for (int z = z0; z <= z1; z++) {
+				if (!inClip(x, z)) continue;
+				for (int y = y0; y <= y1; y++) {
+					boolean inside = x > x0 && x < x1 && z > z0 && z < z1 && y > y0 && y < y1;
+					if (inside) {
+						set(x, y, z, y == y0 + 1 ? Blocks.GRAVEL.defaultBlockState() : Blocks.AIR.defaultBlockState());
+						continue;
+					}
+					// ore: richer in the layer that faces the open cavern, where it can be reached
+					int roll = rand.nextInt(100);
+					boolean facing = (x == x0 || x == x1 || z == z0 || z == z1) && y > y0 && y < y1;
+					if (facing && roll < (deep ? 18 : 14)) set(x, y, z, MineGoal.randomOre(rand.nextInt(100), deep));
+					else if (roll < 3) set(x, y, z, MineGoal.randomOre(rand.nextInt(100), deep));
+					else set(x, y, z, roll > 90 ? accent : filler);
+				}
+			}
+		}
+	}
+
+	private BlockState hangingLantern() {
+		return Blocks.LANTERN.defaultBlockState().setValue(BlockStateProperties.HANGING, true);
+	}
+
+	private void furnishUpper() {
+		// pillars with lanterns
+		int[][] pillars = {{19, 58}, {31, 58}, {19, 65}, {31, 65}};
+		for (int[] p : pillars) {
+			for (int y = -14; y <= -11; y++) set(p[0], y, p[1], Blocks.STONE_BRICKS);
+			set(p[0] + 1, -14, p[1], Blocks.LANTERN);
+		}
+		for (int x = 15; x <= 35; x += 4) {
+			set(x, -10, 54, hangingLantern());
+			set(x, -10, 68, hangingLantern());
+		}
+		// timber supports: log posts either side and a stripped-log beam across the ceiling
+		BlockState beam = Blocks.STRIPPED_OAK_LOG.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
+		for (int z : new int[]{60, 63}) {
+			for (int x = 14; x <= 36; x++) set(x, -10, z, beam);
+			for (int y = -14; y <= -11; y++) {
+				set(14, y, z, Blocks.OAK_LOG);
+				set(36, y, z, Blocks.OAK_LOG);
+			}
+			set(25, -11, z, hangingLantern());
+		}
+		// ore boulders on the floor
+		for (int i = 0; i < 14; i++) {
+			int bx = 15 + rand.nextInt(17);
+			int bz = 55 + rand.nextInt(13);
+			if (Math.abs(bx - 25) < 3 && bz < 58) continue; // keep the arrival area clear
+			if (bx >= 27 && bx <= 29) continue;             // and the rail line
+			set(bx, -14, bz, MineGoal.randomOre(rand.nextInt(100), false));
+			if (rand.nextBoolean()) set(bx, -13, bz, Blocks.STONE);
+		}
+		// a rail line down the middle with a cart waiting at the end
+		for (int z = 56; z <= 67; z++) set(28, -14, z, Blocks.RAIL);
+		set(28, -14, 67, Blocks.POWERED_RAIL.defaultBlockState());
+		set(28, -14, 55, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH));
+		BlockPos cartPos = at(28, -14, 62);
+		if (clip.isInside(cartPos)) {
+			net.minecraft.world.entity.Entity cart = EntityType.MINECART.create(level.getLevel());
+			if (cart != null) {
+				cart.moveTo(cartPos.getX() + 0.5, cartPos.getY(), cartPos.getZ() + 0.5, 0f, 0f);
+				level.addFreshEntity(cart);
+			}
+		}
+		// ore-sorting corner by the stairs
+		set(22, -14, 54, Blocks.BARREL);
+		set(23, -14, 54, Blocks.BARREL);
+		set(22, -14, 55, Blocks.CRAFTING_TABLE);
+		set(21, -14, 54, Blocks.BLAST_FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
+		// bunks in the south-west corner so a long shift can be slept through
+		for (int x = 15; x <= 17; x++) {
+			Block bed = x == 16 ? Blocks.RED_BED : Blocks.BROWN_BED;
+			set(x, -14, 62, bed.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.FOOT));
+			set(x, -14, 63, bed.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
+		}
+		set(18, -14, 63, Blocks.BARREL);
+		set(14, -14, 64, Blocks.LANTERN);
+	}
+
+	private void furnishLower() {
+		int[][] pillars = {{19, 58}, {31, 58}, {19, 65}, {31, 65}};
+		for (int[] p : pillars) {
+			for (int y = -28; y <= -25; y++) set(p[0], y, p[1], Blocks.DEEPSLATE_BRICKS);
+			set(p[0] + 1, -28, p[1], Blocks.LANTERN);
+		}
+		for (int x = 15; x <= 35; x += 4) {
+			set(x, -24, 54, hangingLantern());
+			set(x, -24, 68, hangingLantern());
+			set(x, -24, 61, hangingLantern());
+		}
+		for (int i = 0; i < 16; i++) {
+			int bx = 15 + rand.nextInt(17);
+			int bz = 55 + rand.nextInt(13);
+			if (Math.abs(bx - 25) < 3 && bz < 58) continue;
+			set(bx, -28, bz, MineGoal.randomOre(rand.nextInt(100), true));
+			if (rand.nextBoolean()) set(bx, -27, bz, Blocks.DEEPSLATE);
+		}
+	}
+
+	/** A 3-wide, 3-high corridor with a 1-thick stone skin, joined to the cavern it leaves. */
+	private void tunnel(int x0, int x1, int zc, int y0, boolean deep, boolean chest) {
+		cavern(x0, x1, y0, y0 + 5, zc - 2, zc + 2, deep);
+		boolean west = x0 < 13;
+		int door = west ? 13 : 37;
+		for (int z = zc - 1; z <= zc + 1; z++) {
+			for (int y = y0 + 2; y <= y0 + 4; y++) set(door, y, z, Blocks.AIR);
+		}
+		int step = west ? 1 : -1;
+		int start = west ? x0 + 1 : x1 - 1;
+		for (int i = 4; i < 10; i += 5) set(west ? x0 + 1 + i : x1 - 1 - i, y0 + 4, zc, hangingLantern());
+		// ore-rich dead end
+		int endX = west ? x0 + 1 : x1 - 1;
+		for (int z = zc - 1; z <= zc + 1; z++) {
+			set(west ? x0 : x1, y0 + 3, z, MineGoal.randomOre(rand.nextInt(100), deep));
+		}
+		if (chest) {
+			set(endX, y0 + 2, zc, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, west ? Direction.EAST : Direction.WEST));
+			BlockPos cp = at(endX, y0 + 2, zc);
+			if (clip.isInside(cp)) RandomizableContainer.setBlockEntityLootTable(level, rand, cp, MINE_LOOT);
+		}
+	}
+
+	/** The ramp from the upper cavern down to the lower one (3 wide, enclosed once it goes below the floor). */
+	private void ramp() {
+		BlockState step = Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
+		for (int i = 0; i <= 13; i++) {
+			int z = 54 + i;
+			int y = -15 - i;
+			for (int x = 33; x <= 35; x++) {
+				for (int h = 1; h <= 3; h++) set(x, y + h, z, Blocks.AIR);
+				set(x, y, z, step);
+				if (i >= 4) set(x, y + 4, z, Blocks.STONE_BRICKS);
+				if (i >= 1 && get(x, y - 1, z).isAir()) set(x, y - 1, z, Blocks.STONE_BRICKS);
+			}
+			if (i >= 4) {
+				for (int h = 0; h <= 3; h++) {
+					set(32, y + h, z, Blocks.STONE_BRICKS);
+					set(36, y + h, z, Blocks.STONE_BRICKS);
+				}
+			}
+			if (i >= 6 && i % 4 == 2) set(34, y + 3, z, hangingLantern());
+		}
+	}
+
+	private void spawnAnimal(EntityType<? extends net.minecraft.world.entity.animal.Animal> type, BlockPos pos) {
+		if (!clip.isInside(pos)) return;
+		net.minecraft.world.entity.animal.Animal a = type.create(level.getLevel());
+		if (a == null) return;
+		a.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
+		a.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+		a.setPersistenceRequired();
+		level.addFreshEntityWithPassengers(a);
 	}
 
 	private void spawnPig(BlockPos pos) {
@@ -511,6 +1200,19 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
 		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
 		e.assignKid(pos, female);
+		e.setPersistenceRequired();
+		level.addFreshEntityWithPassengers(e);
+	}
+
+	private void spawnMiner(BlockPos pos, boolean female) {
+		if (!clip.isInside(pos)) return;
+		HearthmanEntity e = ModEntities.HEARTHMAN.create(level.getLevel());
+		if (e == null) return;
+		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
+		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+		e.assignJob(Job.MINER, pos, female);
+		e.setMine(at(25, 0, 31), at(25, 0, 39), at(25, -14, 53), at(25, -14, 60),
+				at(34, -14, 54), at(34, -28, 68), at(25, -28, 60));
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}

@@ -18,6 +18,10 @@ public final class ModItems {
 			new Item(new Item.Properties().food(new FoodProperties.Builder()
 					.nutrition(5).saturationModifier(0.6f).build())));
 
+	public static final Item MAPLE_SAP = register("maple_sap",
+			new Item(new Item.Properties().food(new FoodProperties.Builder()
+					.nutrition(1).saturationModifier(0.1f).build())));
+
 	public static final Item HEARTH_STEW = register("hearth_stew",
 			new Item(new Item.Properties().stacksTo(1).food(new FoodProperties.Builder()
 					.nutrition(10).saturationModifier(0.9f)
@@ -27,6 +31,12 @@ public final class ModItems {
 
 	public static final Item HEARTHMAN_SPAWN_EGG = register("hearthman_spawn_egg",
 			new SpawnEggItem(ModEntities.HEARTHMAN, 0xB8672E, 0xE8D3A0, new Item.Properties()));
+
+	public static final Item MARAUDER_SPAWN_EGG = register("marauder_spawn_egg",
+			new SpawnEggItem(ModEntities.MARAUDER, 0x5A1E1E, 0x7A7A82, new Item.Properties()));
+
+	public static final Item STALKER_SPAWN_EGG = register("stalker_spawn_egg",
+			new StalkerSpawnItem(new Item.Properties()));
 
 	private static Item register(String name, Item item) {
 		return Registry.register(BuiltInRegistries.ITEM, HearthfolkMod.id(name), item);

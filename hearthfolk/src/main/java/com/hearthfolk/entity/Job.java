@@ -12,7 +12,13 @@ public enum Job {
 	/** Male only. Guards the hamlet against monsters (never hunts animals). Never picked at random. */
 	KNIGHT("knight", "Knight"),
 	/** Retired grandparent: no job, tells stories, chats, never marries. */
-	ELDER("elder", "Elder");
+	ELDER("elder", "Elder"),
+	/** Male only. Fixates on one player and follows them everywhere, like a dog. Never picked at random. */
+	STALKER("stalker", "Stalker"),
+	/** Works the forge by the anvil and mends tools for an iron ingot. Never picked at random. */
+	BLACKSMITH("blacksmith", "Blacksmith"),
+	/** Goes down the village mine in a group each day and brings ore back to the great hall. Never picked at random. */
+	MINER("miner", "Miner");
 
 	public final String id;
 	public final String title;
