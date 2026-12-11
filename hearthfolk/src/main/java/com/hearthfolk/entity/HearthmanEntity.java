@@ -1282,7 +1282,7 @@ public class HearthmanEntity extends PathfinderMob {
 		restoreGearAt = tickCount + ticks;
 	}
 
-	private void familyTick() {
+	private void villageCoupleTick() {
 		if (tickCount % 100 != 0 || family == null || kidsBorn >= 3 || isSleeping()) return;
 		long now = level().getGameTime();
 		if (marriedTick < 0) marriedTick = now;
@@ -1310,7 +1310,7 @@ public class HearthmanEntity extends PathfinderMob {
 		kid.home = getHome();
 		kid.moveTo(getX(), getY(), getZ(), getYRot(), 0.0f);
 		kid.setup();
-		level().addFreshEntityWithPassengers(kid);
+		level().addFreshEntity(kid);
 		startCarry(kid);
 		speak("Welcome, little one!");
 		partner.speak("Our little one!");
@@ -2058,7 +2058,7 @@ public class HearthmanEntity extends PathfinderMob {
 			return;
 		}
 		if (getJob() == Job.HUNTER) tendHerd();
-		if (mate != null && isFemale()) familyTick();
+		if (mate != null && isFemale()) villageCoupleTick();
 		if (!isMarried()) return;
 		Player p = getSpousePlayer();
 		if (p == null) return;
