@@ -21,6 +21,9 @@ public class HearthmanRenderer extends HumanoidMobRenderer<HearthmanEntity, Play
 
 	private static final ResourceLocation KNIGHT_B = HearthfolkMod.id("textures/entity/hearthman_knight_b.png");
 	private static final ResourceLocation MINER_B = HearthfolkMod.id("textures/entity/hearthman_miner_b.png");
+	private static final ResourceLocation[] BABIES = {
+			HearthfolkMod.id("textures/entity/hearthman_baby.png"), HearthfolkMod.id("textures/entity/hearthman_baby_b.png"),
+			HearthfolkMod.id("textures/entity/hearthwoman_baby.png"), HearthfolkMod.id("textures/entity/hearthwoman_baby_b.png")};
 	private static final ResourceLocation BOY_KID_B = HearthfolkMod.id("textures/entity/hearthman_kid_b.png");
 	private static final ResourceLocation GIRL_KID_B = HearthfolkMod.id("textures/entity/hearthwoman_kid_b.png");
 
@@ -58,6 +61,9 @@ public class HearthmanRenderer extends HumanoidMobRenderer<HearthmanEntity, Play
 	public ResourceLocation getTextureLocation(HearthmanEntity entity) {
 		int skin = entity.getSkin();
 		if (skin >= 0 && skin < NOBLE_SKINS.length) return NOBLE_SKINS[skin];
+		if (entity.isInfant()) {
+			return BABIES[(entity.isFemale() ? 2 : 0) + (entity.getUUID().hashCode() & 1)];
+		}
 		if (entity.getJob() == Job.KNIGHT && (entity.getUUID().hashCode() & 1) == 1) {
 			return KNIGHT_B;
 		}

@@ -797,6 +797,8 @@ public class HearthmanEntity extends PathfinderMob {
 		goalSelector.addGoal(3, new FollowFamilyGoal(this, 1.1));
 		goalSelector.addGoal(4, new DepositGoal(this));
 		goalSelector.addGoal(2, new GiftWalkGoal(this));
+		goalSelector.addGoal(6, new FetchBabyGoal(this));
+		goalSelector.addGoal(5, new StayNearParentGoal(this));
 		goalSelector.addGoal(4, new DinnerGoal(this));
 		goalSelector.addGoal(6, new HobbyGoal(this));
 		goalSelector.addGoal(5, new CookGoal(this));
@@ -1303,11 +1305,15 @@ public class HearthmanEntity extends PathfinderMob {
 		kid.setInfant(true);
 		kid.setFemale(random.nextBoolean());
 		kid.family = family;
+		kid.parentId = getUUID();
 		kid.birthDay = today();
 		kid.home = getHome();
 		kid.moveTo(getX(), getY(), getZ(), getYRot(), 0.0f);
 		kid.setup();
 		level().addFreshEntityWithPassengers(kid);
+		startCarry(kid);
+		speak("Welcome, little one!");
+		partner.speak("Our little one!");
 		kidsBorn++;
 		partner.kidsBorn = kidsBorn;
 		hearts(15);
@@ -1351,6 +1357,75 @@ public class HearthmanEntity extends PathfinderMob {
 		player.sendSystemMessage(Component.literal(displayName() + ": \"It's been " + days
 				+ " days since we wed. Happy anniversary, my love!\" \u2665").withStyle(ChatFormatting.LIGHT_PURPLE));
 		offerGift(player, favouriteDish().create());
+	}
+
+	// ------------------------------------------------------------------ parents and their little ones (v33)
+
+	private UUID parentId;
+	private int carryUntil;
+	private int nextCarry;
+	private int nextRecognize;
+
+	public UUID getParentId() {
+		return parentId;
+	}
+
+	public boolean isParentOf(HearthmanEntity kid) {
+		if (kid == this || !kid.isKid()) return false;
+		if (kid.parentId != null && kid.parentId.equals(getUUID())) return true;
+		return family != null && family.equals(kid.family);
+	}
+
+	/** A baby of mine that needs picking up, or null. */
+	public HearthmanEntity findBabyToCarry(double range) {
+		if (isKid() || isSleeping() || getTarget() != null || tickCount < nextCarry || !level().isDay()) return null;
+		for (HearthmanEntity k : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(range, 3.0, range),
+				k -> k.isInfant() && k.isAlive() && !k.isPassenger() && !k.isSleeping() && isParentOf(k))) {
+			return k;
+		}
+		return null;
+	}
+
+	public void startCarry(HearthmanEntity kid) {
+		if (kid.startRiding(this, true)) {
+			carryUntil = tickCount + 600 + random.nextInt(600);
+			kid.hearts(4);
+			hearts(3);
+			speak("Come here, little one.");
+			playSound(SoundEvents.WOOL_PLACE, 0.8f, 1.4f);
+		}
+	}
+
+	private void parentTick() {
+		if (tickCount % 20 != 0) return;
+		HearthmanEntity carried = null;
+		for (net.minecraft.world.entity.Entity e : getPassengers()) {
+			if (e instanceof HearthmanEntity k) carried = k;
+		}
+		if (carried != null) {
+			if (tickCount >= carryUntil || isSleeping() || getTarget() != null || !carried.isInfant()) {
+				carried.stopRiding();
+				carried.hearts(3);
+				nextCarry = tickCount + 2400;
+			}
+			return;
+		}
+		if (isSleeping()) return;
+		HearthmanEntity baby = findBabyToCarry(2.5);
+		if (baby != null) {
+			startCarry(baby);
+			return;
+		}
+		if (tickCount < nextRecognize || random.nextInt(4) != 0) return;
+		for (HearthmanEntity k : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(7.0, 2.0, 7.0),
+				k -> k.isAlive() && isParentOf(k))) {
+			nextRecognize = tickCount + 3000;
+			lookAt(k, 30.0f, 30.0f);
+			speak(k.isInfant() ? "There's my little one!" : random.nextBoolean() ? "My darling " + (k.isFemale() ? "girl!" : "boy!") : "Come give me a hug!");
+			k.hearts(2);
+			hearts(2);
+			break;
+		}
 	}
 
 	private long today() {
@@ -1632,10 +1707,11 @@ public class HearthmanEntity extends PathfinderMob {
 
 	/** Babies can be carried: they ride on the player until set down (hold sneak for a moment). */
 	private void pickUp(Player player) {
-		if (player.isVehicle() || isPassenger()) {
+		if (player.isVehicle() || (isPassenger() && !(getVehicle() instanceof HearthmanEntity))) {
 			player.displayClientMessage(Component.literal("Your arms are full!").withStyle(ChatFormatting.GRAY), true);
 			return;
 		}
+		if (getVehicle() instanceof HearthmanEntity) stopRiding();
 		if (startRiding(player, true)) {
 			pickedUpAt = level().getGameTime();
 			sneakHold = 0;
@@ -1650,6 +1726,10 @@ public class HearthmanEntity extends PathfinderMob {
 	private void carryTick() {
 		if (!isPassenger()) return;
 		net.minecraft.world.entity.Entity ride = getVehicle();
+		if (ride instanceof HearthmanEntity parent) {
+			if (!parent.isAlive() || !isInfant()) stopRiding();
+			return;
+		}
 		if (!(ride instanceof Player carrier) || !carrier.isAlive() || !isInfant()) {
 			stopRiding();
 			return;
@@ -1968,6 +2048,7 @@ public class HearthmanEntity extends PathfinderMob {
 			feelings.values().removeIf(v -> v == 0);
 		}
 		setup();
+		if (!isKid()) parentTick();
 		if (isStalker()) {
 			stalkerTick();
 			if (!isMarried()) return;
@@ -2060,11 +2141,14 @@ public class HearthmanEntity extends PathfinderMob {
 		kid.setInfant(true);
 		kid.setFemale(random.nextBoolean());
 		kid.spouse = spouse;
+		kid.parentId = getUUID();
 		kid.birthDay = today();
 		kid.home = getHome();
 		kid.moveTo(getX(), getY(), getZ(), getYRot(), 0.0f);
 		kid.setup();
 		level().addFreshEntity(kid);
+		startCarry(kid);
+		speak("Welcome, little one!");
 		hearts(15);
 		shareNews("A baby was born to " + parent.getName().getString() + " and " + displayName(), 40.0);
 		if (level() instanceof ServerLevel sl) {
@@ -2486,6 +2570,7 @@ public class HearthmanEntity extends PathfinderMob {
 			tag.putString("MateName", mateName);
 		}
 		if (family != null) tag.putUUID("Family", family);
+		if (parentId != null) tag.putUUID("ParentId", parentId);
 		tag.putInt("KidsBorn", kidsBorn);
 		tag.putLong("LastAnniv", lastAnniversary);
 		tag.putLong("LastDinner", lastDinnerDay);
@@ -2551,6 +2636,7 @@ public class HearthmanEntity extends PathfinderMob {
 		mate = tag.hasUUID("Mate") ? tag.getUUID("Mate") : null;
 		mateName = tag.getString("MateName");
 		family = tag.hasUUID("Family") ? tag.getUUID("Family") : null;
+		parentId = tag.hasUUID("ParentId") ? tag.getUUID("ParentId") : null;
 		kidsBorn = tag.getInt("KidsBorn");
 		lastAnniversary = tag.contains("LastAnniv") ? tag.getLong("LastAnniv") : -1;
 		lastDinnerDay = tag.contains("LastDinner") ? tag.getLong("LastDinner") : -1;
