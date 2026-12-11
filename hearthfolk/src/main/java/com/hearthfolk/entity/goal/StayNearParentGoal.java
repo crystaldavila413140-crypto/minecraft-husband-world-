@@ -22,7 +22,7 @@ public class StayNearParentGoal extends Goal {
 	@Override
 	public boolean canUse() {
 		UUID id = mob.getParentId();
-		if (!mob.isKid() || mob.isInfant() || id == null || mob.isSleeping() || mob.shouldFollowFamily()) return false;
+		if (!mob.isKid() || mob.isInfant() || mob.getCrib() != null || id == null || mob.isSleeping() || mob.shouldFollowFamily()) return false;
 		if (cooldown > 0) {
 			cooldown--;
 			return false;

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "hearthfolk:block/crib",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "hearthfolk:block/crib",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "hearthfolk:block/crib",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "hearthfolk:block/crib",
+      "y": 270
+    }
+  }
+}

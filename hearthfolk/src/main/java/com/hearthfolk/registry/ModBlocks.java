@@ -52,6 +52,9 @@ public final class ModBlocks {
 	public static final Block MAPLE_SAPLING = register("maple_sapling",
 			new SaplingBlock(MAPLE_GROWER, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SAPLING)));
 
+	public static final Block CRIB = register("crib",
+			new CribBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion().strength(1.5f)));
+
 	private static Block register(String name, Block block) {
 		ResourceLocation id = HearthfolkMod.id(name);
 		Block registered = Registry.register(BuiltInRegistries.BLOCK, id, block);
@@ -67,6 +70,7 @@ public final class ModBlocks {
 		flammable.add(MAPLE_SLAB, 5, 20);
 		flammable.add(MAPLE_FENCE, 5, 20);
 		flammable.add(MAPLE_FENCE_GATE, 5, 20);
+		flammable.add(CRIB, 5, 20);
 		flammable.add(MAPLE_LEAVES, 30, 60);
 		flammable.add(FROST_MAPLE_LEAVES, 30, 60);
 		CompostingChanceRegistry.INSTANCE.add(MAPLE_LEAVES, 0.3f);

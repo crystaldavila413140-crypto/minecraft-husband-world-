@@ -25,6 +25,7 @@ public final class ModTabs {
 				output.accept(ModItems.HEALING_DRAUGHT);
 				output.accept(ModBlocks.MAPLE_LOG);
 				output.accept(ModBlocks.MAPLE_PLANKS);
+				output.accept(ModBlocks.CRIB);
 				output.accept(ModBlocks.MAPLE_STAIRS);
 				output.accept(ModBlocks.MAPLE_SLAB);
 				output.accept(ModBlocks.MAPLE_FENCE);

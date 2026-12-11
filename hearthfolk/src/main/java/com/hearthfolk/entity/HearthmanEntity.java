@@ -700,11 +700,11 @@ public class HearthmanEntity extends PathfinderMob {
 
 	/** Hungry enough to go and find something to eat. */
 	public boolean wantsFood() {
-		return isHurt() || (!isInfant() && getHunger() < 50);
+		return isHurt() || (!isInfant() && !playerKid() && getHunger() < 50);
 	}
 
 	public boolean stillHungry() {
-		return isHurt() || (!isInfant() && getHunger() < 75);
+		return isHurt() || (!isInfant() && !playerKid() && getHunger() < 75);
 	}
 
 	/** Dirty enough to want a quick dip. */
@@ -718,6 +718,14 @@ public class HearthmanEntity extends PathfinderMob {
 			needsInit = false;
 			entityData.set(DATA_HUNGER, 70 + random.nextInt(31));
 			entityData.set(DATA_HYGIENE, 75 + random.nextInt(26));
+		}
+		if (playerKid()) {
+			// your own little ones get hungry: feed them milk or maple syrup
+			if (isInfant()) entityData.set(DATA_HYGIENE, 100);
+			else if (tickCount % 800 == 0 && getHygiene() > 0) addHygiene(-1);
+			if (tickCount % 150 == 0 && !isSleeping() && getHunger() > 0) addHunger(-1);
+			cryTick();
+			return;
 		}
 		if (isStalker() || isInfant()) {
 			if (isInfant()) {
@@ -909,7 +917,8 @@ public class HearthmanEntity extends PathfinderMob {
 
 	public boolean shouldFollowFamily() {
 		if (spouse == null) return false;
-		return isKid() || following;
+		if (isKid()) return crib == null;
+		return following;
 	}
 
 	public boolean isWorkTime() {
@@ -1760,11 +1769,105 @@ public class HearthmanEntity extends PathfinderMob {
 		return family != null && family.equals(kid.family);
 	}
 
+	// ------------------------------------------------------------------ baby care (cribs, hunger, crying)
+
+	private BlockPos crib;
+	private long lastCryMessage = -10000;
+
+	/** One of the player's own babies or toddlers (the ones that need feeding). */
+	public boolean playerKid() {
+		return isKid() && spouse != null;
+	}
+
+	public boolean isChildOf(Player p) {
+		return playerKid() && spouse.equals(p.getUUID());
+	}
+
+	public BlockPos getCrib() {
+		return crib;
+	}
+
+	public void tuckIn(BlockPos pos) {
+		crib = pos.immutable();
+		getNavigation().stop();
+		if (isPassenger()) stopRiding();
+		setDeltaMovement(0, 0, 0);
+		teleportTo(pos.getX() + 0.5, pos.getY() + 0.375, pos.getZ() + 0.5);
+		if (!isInfant()) restrictTo(crib, 6);
+		hearts(4);
+		level().playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.NEUTRAL, 0.8f, 1.2f);
+	}
+
+	public void releaseCrib() {
+		crib = null;
+		clearRestriction();
+		hearts(2);
+	}
+
+	private void cribTick() {
+		if (crib == null) return;
+		if (!(level().getBlockState(crib).getBlock() instanceof com.hearthfolk.registry.CribBlock)) {
+			releaseCrib();
+			return;
+		}
+		if (isInfant() && tickCount % 5 == 0 && !isPassenger()) {
+			double dx = getX() - (crib.getX() + 0.5);
+			double dz = getZ() - (crib.getZ() + 0.5);
+			if (dx * dx + dz * dz > 0.3 || Math.abs(getY() - (crib.getY() + 0.375)) > 0.6) {
+				teleportTo(crib.getX() + 0.5, crib.getY() + 0.375, crib.getZ() + 0.5);
+			}
+			getNavigation().stop();
+		}
+	}
+
+	/** Crying when hungry: tears, a head-shake, a whimper and a message to the parent. */
+	private void cryTick() {
+		if (getHunger() >= 30 || isSleeping()) return;
+		setYHeadRot(getYHeadRot() + ((tickCount / 4) % 2 == 0 ? 6.0f : -6.0f));
+		if (level() instanceof ServerLevel sl && tickCount % 8 == 0) {
+			sl.sendParticles(ParticleTypes.FALLING_WATER, getX() - 0.1, getEyeY() - 0.05, getZ(), 2, 0.12, 0.02, 0.12, 0.0);
+		}
+		if (tickCount % 80 == 0) {
+			level().playSound(null, blockPosition(), SoundEvents.PANDA_WORRIED_AMBIENT, SoundSource.NEUTRAL, 0.9f, 1.7f);
+			speak("Waaah!");
+		}
+		long now = level().getGameTime();
+		if (now - lastCryMessage > 600) {
+			lastCryMessage = now;
+			Player parent = getSpousePlayer();
+			if (parent != null && parent.distanceToSqr(this) < 64.0 * 64.0) {
+				parent.displayClientMessage(Component.literal(displayName() + " is crying: " + he() + "'s hungry! Feed " + him()
+						+ " a bucket of milk or some maple syrup.").withStyle(ChatFormatting.RED), false);
+			}
+		}
+	}
+
+	private InteractionResult feedKid(Player player, ItemStack held) {
+		if (level().isClientSide) return InteractionResult.sidedSuccess(true);
+		if (getHunger() >= 95) {
+			player.displayClientMessage(Component.literal(displayName() + " isn't hungry right now.").withStyle(ChatFormatting.GRAY), true);
+			return InteractionResult.sidedSuccess(false);
+		}
+		boolean milk = held.is(Items.MILK_BUCKET);
+		addHunger(milk ? 45 : 25);
+		if (!player.getAbilities().instabuild) {
+			if (milk) player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+			else held.shrink(1);
+		}
+		level().playSound(null, blockPosition(), SoundEvents.GENERIC_DRINK, SoundSource.NEUTRAL, 0.8f, 1.4f);
+		hearts(5);
+		speak(milk ? "Mmm, milk!" : "Mmm, sweet!");
+		addFeeling(player.getUUID(), 1);
+		player.displayClientMessage(Component.literal(displayName() + " drinks up happily. Hunger " + getHunger() + "%. \u2665")
+				.withStyle(ChatFormatting.LIGHT_PURPLE), true);
+		return InteractionResult.sidedSuccess(false);
+	}
+
 	/** A baby of mine that needs picking up, or null. */
 	public HearthmanEntity findBabyToCarry(double range) {
 		if (isKid() || isSleeping() || getTarget() != null || tickCount < nextCarry || !level().isDay()) return null;
 		for (HearthmanEntity k : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(range, 3.0, range),
-				k -> k.isInfant() && k.isAlive() && !k.isPassenger() && !k.isSleeping() && isParentOf(k))) {
+				k -> k.isInfant() && k.isAlive() && !k.isPassenger() && !k.isSleeping() && k.crib == null && isParentOf(k))) {
 			return k;
 		}
 		return null;
@@ -1915,6 +2018,9 @@ public class HearthmanEntity extends PathfinderMob {
 		ItemStack held = player.getItemInHand(hand);
 		if (captive) return freeCaptive(player);
 		if (isStalker()) return stalkerInteract(player, hand, held);
+		if (isKid() && spouse != null && spouse.equals(player.getUUID()) && (held.is(Items.MILK_BUCKET) || held.is(ModItems.MAPLE_SYRUP))) {
+			return feedKid(player, held);
+		}
 		if (getJob() == Job.BLACKSMITH && held.isDamageableItem() && held.isDamaged()) return smithRepair(player, held);
 		boolean ring = held.is(ModItems.WEDDING_RING);
 		if (ring && getJob() == Job.TRAVELER) {
@@ -2026,6 +2132,7 @@ public class HearthmanEntity extends PathfinderMob {
 		if (captive && !level().isClientSide && tickCount % 100 == 0) captiveTick();
 		if (!level().isClientSide) {
 			needsTick();
+			cribTick();
 			queueTick();
 			carryTick();
 			emoteTick();
@@ -2114,6 +2221,8 @@ public class HearthmanEntity extends PathfinderMob {
 		}
 		if (getVehicle() instanceof HearthmanEntity) stopRiding();
 		if (startRiding(player, true)) {
+			crib = null;
+			clearRestriction();
 			pickedUpAt = level().getGameTime();
 			sneakHold = 0;
 			getNavigation().stop();
@@ -3031,6 +3140,7 @@ public class HearthmanEntity extends PathfinderMob {
 		tag.putInt("Fun", getFun());
 		if (crush != null) tag.putUUID("Crush", crush);
 		tag.putBoolean("Infant", isInfant());
+		if (crib != null) tag.putIntArray("Crib", new int[]{crib.getX(), crib.getY(), crib.getZ()});
 		tag.put("HearthInv", inventory.createTag(registryAccess()));
 		net.minecraft.nbt.ListTag fl = new net.minecraft.nbt.ListTag();
 		for (java.util.Map.Entry<UUID, Integer> e : feelings.entrySet()) {
@@ -3108,6 +3218,10 @@ public class HearthmanEntity extends PathfinderMob {
 			entityData.set(DATA_HYGIENE, tag.getInt("Hygiene"));
 		}
 		entityData.set(DATA_INFANT, tag.getBoolean("Infant"));
+		if (tag.contains("Crib")) {
+			int[] cr = tag.getIntArray("Crib");
+			if (cr.length == 3) crib = new BlockPos(cr[0], cr[1], cr[2]);
+		}
 		if (tag.contains("Fun")) entityData.set(DATA_FUN, tag.getInt("Fun"));
 		crush = tag.hasUUID("Crush") ? tag.getUUID("Crush") : null;
 		stalkerGrudge = tag.getInt("StalkerGrudge");
