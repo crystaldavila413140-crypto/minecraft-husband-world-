@@ -8,6 +8,8 @@
     "minecraft:dark_forest",
     "minecraft:plains",
     "minecraft:taiga",
-    "minecraft:meadow"
+    "minecraft:meadow",
+    "hearthfolk:maple_coast",
+    "hearthfolk:frostbloom_hollow"
   ]
 }

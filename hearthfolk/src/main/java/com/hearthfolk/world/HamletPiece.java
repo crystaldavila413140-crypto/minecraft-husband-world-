@@ -241,10 +241,13 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		manor(MANOR_B_X, MANOR_Z, Blocks.DEEPSLATE_TILE_STAIRS, Blocks.BLUE_BED, Blocks.LIGHT_BLUE_BED);
 		mine();
 		lamps();
+		if (variant == 1 || variant == 2) extraBuildings();
 		decorations();
+		if (variant == 1 || variant == 2) ambience();
 		sheepPen();
 		placeFences();
 		spawnFolk();
+		if (variant == 1 || variant == 2) spawnExtras();
 	}
 
 	/** Where the east end (watchtower, smithy, stable) is moved to. */
@@ -836,6 +839,291 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		}
 	}
 
+	// ------------------------------------------------------------------ village extras (v46)
+
+	/** Gaps between the cottages: {x0, z0 (north edge), doorSouth}. Each is 9 wide, 7 deep. */
+	private static final int[][] SITES = {
+			{41, 3, 1}, {61, 3, 1}, {81, 3, 1}, {41, 22, 0}, {61, 22, 0}, {81, 22, 0}};
+
+	/** Six extra public buildings between the cottages: market, inn, loft... each with someone living or working in it. */
+	private void extraBuildings() {
+		for (int i = 0; i < SITES.length; i++) {
+			int x0 = SITES[i][0];
+			int z0 = SITES[i][1];
+			boolean south = SITES[i][2] == 1;
+			cabin(x0, z0, south, i % 3);
+			int doorX = x0 + 2;
+			if (south) pathLine(doorX, z0 + 7, doorX, 14);
+			else pathLine(doorX, 16, doorX, z0 - 1);
+		}
+	}
+
+	/** A 9x7 gabled building. kind 0 = market, 1 = inn, 2 = loft (looms and books). */
+	private void cabin(int x0, int z0, boolean doorSouth, int kind) {
+		final int w = 9, d = 7;
+		int x1 = x0 + w - 1;
+		boolean coast = variant == 1;
+		BlockState wall = (coast ? Blocks.BIRCH_PLANKS : Blocks.DARK_OAK_PLANKS).defaultBlockState();
+		BlockState corner = (coast ? Blocks.STRIPPED_BIRCH_LOG : Blocks.SPRUCE_LOG).defaultBlockState();
+		BlockState base = (coast ? Blocks.SANDSTONE : Blocks.STONE_BRICKS).defaultBlockState();
+		Block roofStairs = kind == 1 ? (coast ? Blocks.RED_SANDSTONE_STAIRS : Blocks.STONE_BRICK_STAIRS)
+				: (coast ? (kind == 0 ? Blocks.PRISMARINE_BRICK_STAIRS : Blocks.SANDSTONE_STAIRS) : Blocks.SPRUCE_STAIRS);
+		Block ridge = kind == 1 ? (coast ? Blocks.RED_SANDSTONE : Blocks.STONE_BRICKS)
+				: (coast ? (kind == 0 ? Blocks.PRISMARINE_BRICKS : Blocks.SANDSTONE) : Blocks.SPRUCE_PLANKS);
+		for (int x = x0; x <= x1; x++) {
+			for (int z = z0; z < z0 + d; z++) {
+				set(x, -1, z, coast ? Blocks.SPRUCE_PLANKS : Blocks.SPRUCE_PLANKS);
+				for (int y = 0; y <= 7; y++) set(x, y, z, Blocks.AIR);
+				boolean edge = x == x0 || x == x1 || z == z0 || z == z0 + d - 1;
+				if (!edge) continue;
+				boolean cornerCell = (x == x0 || x == x1) && (z == z0 || z == z0 + d - 1);
+				for (int y = 0; y <= 2; y++) set(x, y, z, cornerCell ? corner : (y == 0 ? base : wall));
+			}
+		}
+		int zd = doorSouth ? z0 + d - 1 : z0;
+		Direction out = doorSouth ? Direction.SOUTH : Direction.NORTH;
+		set(x0 + 2, 0, zd, door(out, DoubleBlockHalf.LOWER));
+		set(x0 + 2, 1, zd, door(out, DoubleBlockHalf.UPPER));
+		for (int x : new int[]{x0 + 5, x0 + 7}) set(x, 1, zd, Blocks.GLASS);
+		for (int z : new int[]{z0 + 2, z0 + 4}) {
+			set(x0, 1, z, Blocks.GLASS);
+			set(x1, 1, z, Blocks.GLASS);
+		}
+		int zb = doorSouth ? z0 : z0 + d - 1;
+		set(x0 + 4, 1, zb, Blocks.GLASS);
+		// gable roof, ridge along x
+		for (int k = 0; k <= 2; k++) {
+			for (int x = x0 - 1; x <= x1 + 1; x++) {
+				set(x, 3 + k, z0 + k, roofStairs.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+				set(x, 3 + k, z0 + d - 1 - k, roofStairs.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+			}
+			for (int gx : new int[]{x0, x1}) {
+				for (int z = z0 + k + 1; z <= z0 + d - 2 - k; z++) set(gx, 3 + k, z, wall);
+			}
+		}
+		for (int x = x0 - 1; x <= x1 + 1; x++) set(x, 6, z0 + 3, ridge);
+		set(x0 + 4, 5, z0 + 3, Blocks.CHAIN);
+		set(x0 + 4, 4, z0 + 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		// lanterns by the door
+		int lz = doorSouth ? zd + 1 : zd - 1;
+		set(x0, 0, lz, Blocks.SPRUCE_FENCE);
+		set(x0, 1, lz, Blocks.LANTERN);
+		// the inside
+		int back = doorSouth ? z0 + 1 : z0 + d - 2;
+		int front = doorSouth ? z0 + d - 2 : z0 + 1;
+		int step = doorSouth ? 1 : -1;
+		if (kind == 0) {          // market: counters, crates and wares
+			for (int x = x0 + 1; x <= x1 - 1; x++) {
+				set(x, 0, back, x % 2 == 0 ? Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP) : Blocks.HAY_BLOCK.defaultBlockState());
+			}
+			for (int x = x0 + 3; x <= x1 - 2; x++) {
+				set(x, 0, back + step * 2, Blocks.SPRUCE_FENCE);
+				set(x, 1, back + step * 2, Blocks.SPRUCE_PRESSURE_PLATE);
+			}
+			Block[] wares = coast ? new Block[]{Blocks.BARREL, Blocks.PRISMARINE_BRICKS, Blocks.HAY_BLOCK} : new Block[]{Blocks.BARREL, Blocks.SNOW_BLOCK, Blocks.HAY_BLOCK};
+			set(x1 - 1, 1, back, wares[rand.nextInt(wares.length)]);
+			set(x0 + 1, 0, front, Blocks.POTTED_CORNFLOWER);
+			set(x1 - 1, 0, front, coast ? Blocks.POTTED_FERN : Blocks.POTTED_SPRUCE_SAPLING);
+		} else if (kind == 1) {   // inn: two beds, a table with candles, a hearth
+			BlockState bed = (coast ? Blocks.CYAN_BED : Blocks.BLUE_BED).defaultBlockState();
+			Direction headDir = doorSouth ? Direction.NORTH : Direction.SOUTH;
+			for (int x : new int[]{x1 - 1, x1 - 2}) {
+				set(x, 0, back + step, bed.setValue(BedBlock.FACING, headDir).setValue(BedBlock.PART, BedPart.FOOT));
+				set(x, 0, back, bed.setValue(BedBlock.FACING, headDir).setValue(BedBlock.PART, BedPart.HEAD));
+			}
+			for (int x = x0 + 3; x <= x0 + 5; x++) set(x, 0, z0 + 3, Blocks.DARK_OAK_PLANKS);
+			set(x0 + 4, 1, z0 + 3, Blocks.RED_CANDLE.defaultBlockState().setValue(CandleBlock.LIT, true).setValue(CandleBlock.CANDLES, 2));
+			for (int x = x0 + 3; x <= x0 + 5; x++) {
+				set(x, 0, z0 + 2, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+				set(x, 0, z0 + 4, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+			}
+			set(x0 + 1, 0, back, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+			set(x0 + 1, 0, back + step, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+			set(x0 + 2, 0, back, Blocks.CAMPFIRE.defaultBlockState().setValue(CampfireBlock.LIT, true));
+		} else {                  // loft: shelves, looms and a lectern
+			for (int x = x0 + 1; x <= x1 - 1; x++) {
+				set(x, 0, back, Blocks.BOOKSHELF);
+				set(x, 1, back, Blocks.BOOKSHELF);
+			}
+			set(x0 + 2, 0, back + step * 2, Blocks.LOOM.defaultBlockState().setValue(LoomBlock.FACING, doorSouth ? Direction.SOUTH : Direction.NORTH));
+			set(x0 + 4, 0, back + step * 2, Blocks.LOOM.defaultBlockState().setValue(LoomBlock.FACING, doorSouth ? Direction.SOUTH : Direction.NORTH));
+			set(x1 - 1, 0, back + step * 2, Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, doorSouth ? Direction.SOUTH : Direction.NORTH));
+			for (int x = x0 + 3; x <= x1 - 3; x++) set(x, 0, z0 + 3, coast ? Blocks.CYAN_CARPET : Blocks.LIGHT_BLUE_CARPET);
+			set(x1 - 1, 0, front, Blocks.WHITE_WOOL);
+			set(x1 - 2, 0, front, Blocks.WHITE_WOOL);
+		}
+	}
+
+	/** A palm for the coast: a leaning trunk and a crown of fronds. */
+	private void palm(int x, int z) {
+		if (!freeGrass(x, z)) return;
+		BlockState leaves = Blocks.JUNGLE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+		for (int y = 0; y <= 5; y++) set(x + (y >= 4 ? 1 : 0), y, z, Blocks.JUNGLE_LOG);
+		int cx = x + 1;
+		for (int[] o : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}}) {
+			if (get(cx + o[0], 6, z + o[1]).isAir()) set(cx + o[0], 6, z + o[1], leaves);
+		}
+		for (int[] o : new int[][]{{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) {
+			if (get(cx + o[0], 5, z + o[1]).isAir()) set(cx + o[0], 5, z + o[1], leaves);
+		}
+		set(cx, 7, z, leaves);
+	}
+
+	/** A snowy spruce for the frost village. */
+	private void pine(int x, int z) {
+		if (!freeGrass(x, z)) return;
+		BlockState leaves = Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+		for (int y = 0; y <= 6; y++) set(x, y, z, Blocks.SPRUCE_LOG);
+		for (int y = 2; y <= 7; y++) {
+			int r = y <= 3 ? 2 : (y <= 5 ? 1 : 0);
+			if (y == 7) r = 0;
+			for (int dx = -r; dx <= r; dx++) {
+				for (int dz = -r; dz <= r; dz++) {
+					if (dx == 0 && dz == 0 && y <= 6) continue;
+					if (Math.abs(dx) == 2 && Math.abs(dz) == 2) continue;
+					if (get(x + dx, y, z + dz).isAir()) set(x + dx, y, z + dz, leaves);
+				}
+			}
+		}
+		set(x, 7, z, leaves);
+		set(x, 8, z, Blocks.SNOW);
+	}
+
+	private void snowman(int x, int z) {
+		if (!freeGrass(x, z)) return;
+		set(x, 0, z, Blocks.SNOW_BLOCK);
+		set(x, 1, z, Blocks.SNOW_BLOCK);
+		set(x, 2, z, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH));
+	}
+
+	/** Colour and trimmings for the coast and frost villages. */
+	private void ambience() {
+		if (variant == 1) {
+			for (int[] p : new int[][]{{7, 13}, {27, 13}, {39, 13}, {51, 13}, {59, 17}, {75, 13}, {89, 13}, {7, 18}, {35, 18}}) palm(p[0], p[1]);
+			// striped awnings and bunting on the lamp posts, and barrels of fish by the street
+			Block[] flags = {Blocks.ORANGE_WOOL, Blocks.WHITE_WOOL, Blocks.CYAN_WOOL, Blocks.RED_WOOL};
+			int n = 0;
+			for (int x : new int[]{3, 29, 33, 45, 57, 69, 81, 93}) {
+				set(x, 3, 14, flags[n % flags.length]);
+				set(x + 1, 3, 14, flags[(n + 1) % flags.length]);
+				if (freeGrass(x + 2, 16)) set(x + 2, 0, 16, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+				n++;
+			}
+			for (int x = 4; x < 98; x += 9) {
+				if (freeGrass(x, 17) && rand.nextInt(3) == 0) set(x, 0, 17, Blocks.POTTED_FERN);
+			}
+		} else if (variant == 2) {
+			for (int[] p : new int[][]{{7, 13}, {27, 13}, {39, 13}, {51, 13}, {59, 17}, {75, 13}, {89, 13}, {7, 18}, {35, 18}, {70, 18}}) pine(p[0], p[1]);
+			for (int[] p : new int[][]{{9, 17}, {31, 13}, {53, 17}, {77, 17}}) snowman(p[0], p[1]);
+			// drifts of snow on the grass
+			for (int x = 1; x < 100; x++) {
+				for (int z = 0; z < 36; z++) {
+					if (freeGrass(x, z) && rand.nextInt(100) < 14) set(x, 0, z, Blocks.SNOW);
+				}
+			}
+			for (int x : new int[]{3, 29, 33, 45, 57, 69, 81, 93}) set(x, 3, 14, Blocks.SEA_LANTERN);
+		}
+	}
+
+	private void spawnExtras() {
+		// extra residents: the six public buildings each have someone behind the counter
+		Job[] jobs = variant == 1
+				? new Job[]{Job.FISHERMAN, Job.COOK, Job.ELDER, Job.FISHERMAN, Job.COOK, Job.ELDER}
+				: new Job[]{Job.LODGEKEEPER, Job.COOK, Job.ELDER, Job.LODGEKEEPER, Job.FARMER, Job.ELDER};
+		for (int i = 0; i < SITES.length; i++) {
+			int x0 = SITES[i][0];
+			int z0 = SITES[i][1];
+			spawn(jobs[i], at(x0 + 4, 0, z0 + 3), i % 2 == 0);
+			if (i % 3 == 1) spawn(jobs[(i + 1) % jobs.length], at(x0 + 5, 0, z0 + 3), i % 2 == 1);
+		}
+		if (variant == 1) {
+			spawnMob(EntityType.CAT, at(12, 0, 17));
+			spawnMob(EntityType.CAT, at(70, 0, 17));
+			spawnMob(EntityType.PARROT, at(30, 0, 12));
+			spawnMob(EntityType.PARROT, at(60, 0, 12));
+			spawnMob(EntityType.TURTLE, at(64, 0, 31));
+		} else {
+			spawnMob(EntityType.SNOW_GOLEM, at(10, 0, 17));
+			spawnMob(EntityType.SNOW_GOLEM, at(78, 0, 12));
+			spawnMob(EntityType.FOX, at(40, 0, 30));
+			spawnMob(EntityType.WOLF, at(18, 0, 30));
+		}
+	}
+
+	private void spawnMob(EntityType<? extends net.minecraft.world.entity.Mob> type, BlockPos pos) {
+		if (!clip.isInside(pos)) return;
+		net.minecraft.world.entity.Mob m = type.create(level.getLevel());
+		if (m == null) return;
+		m.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
+		m.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+		m.setPersistenceRequired();
+		level.addFreshEntityWithPassengers(m);
+	}
+
+	// ------------------------------------------------------------------ Fairy Glen extras
+
+	private void fairyExtras() {
+		// four more toadstool homes in the gaps, a moon well on the green, and glowing toadstool lamps
+		int[][] gaps = {{45, 6, 1}, {65, 6, 1}, {85, 6, 1}, {45, 25, 0}, {65, 25, 0}, {85, 25, 0}};
+		Block[][] beds = {{Blocks.PINK_BED, Blocks.WHITE_BED}, {Blocks.PURPLE_BED, Blocks.MAGENTA_BED}, {Blocks.LIME_BED, Blocks.YELLOW_BED},
+				{Blocks.LIGHT_BLUE_BED, Blocks.CYAN_BED}, {Blocks.RED_BED, Blocks.WHITE_BED}, {Blocks.ORANGE_BED, Blocks.BROWN_BED}};
+		for (int i = 0; i < gaps.length; i++) {
+			mushroomHouse(gaps[i][0], gaps[i][1], gaps[i][2] == 1, beds[i][0], beds[i][1]);
+			if (gaps[i][2] == 1) pathLine(gaps[i][0], gaps[i][1] + 4, gaps[i][0], 14);
+			else pathLine(gaps[i][0], 16, gaps[i][0], gaps[i][1] - 4);
+		}
+		moonWell(32, 18);
+		for (int x = 6; x < 100; x += 8) glowShroom(x, 17 + (x / 8 % 2) * 2, 3 + (x / 8) % 3);
+	}
+
+	/** A round basin of glowing water under a little cap, where the fairies gather at night. */
+	private void moonWell(int cx, int cz) {
+		for (int x = -2; x <= 2; x++) {
+			for (int z = -2; z <= 2; z++) {
+				int d2 = x * x + z * z;
+				if (d2 > 6) continue;
+				set(cx + x, -1, cz + z, Blocks.MOSSY_STONE_BRICKS);
+				for (int y = 0; y <= 5; y++) set(cx + x, y, cz + z, Blocks.AIR);
+				if (d2 >= 4) set(cx + x, 0, cz + z, Blocks.MOSSY_STONE_BRICK_SLAB);
+				else set(cx + x, -1, cz + z, d2 == 0 ? Blocks.SEA_LANTERN : Blocks.WATER);
+			}
+		}
+		for (int y = 0; y <= 3; y++) set(cx, y, cz, y == 0 ? Blocks.SEA_LANTERN : Blocks.MUSHROOM_STEM);
+		for (int x = -1; x <= 1; x++) {
+			for (int z = -1; z <= 1; z++) set(cx + x, 4, cz + z, Blocks.RED_MUSHROOM_BLOCK);
+		}
+		set(cx, 5, cz, Blocks.RED_MUSHROOM_BLOCK);
+		set(cx, 3, cz + 1, Blocks.SHROOMLIGHT);
+	}
+
+	/** A tall toadstool that doubles as a lamp. */
+	private void glowShroom(int x, int z, int h) {
+		if (!freeGrass(x, z)) return;
+		for (int y = 0; y < h; y++) set(x, y, z, Blocks.MUSHROOM_STEM);
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dz = -1; dz <= 1; dz++) set(x + dx, h, z + dz, Blocks.RED_MUSHROOM_BLOCK);
+		}
+		set(x, h + 1, z, Blocks.RED_MUSHROOM_BLOCK);
+		set(x, h - 1, z, Blocks.SHROOMLIGHT);
+	}
+
+	private void spawnFairyExtras() {
+		int[][] gaps = {{45, 6}, {65, 6}, {85, 6}, {45, 25}, {65, 25}, {85, 25}};
+		Job[][] folk = {{Job.COOK, Job.FARMER}, {Job.HEALER, Job.FARMER}, {Job.ELDER, Job.ELDER}, {Job.FARMER, Job.COOK}, {Job.COOK, Job.HEALER}, {Job.FARMER, Job.FARMER}};
+		for (int i = 0; i < gaps.length; i++) {
+			spawn(folk[i][0], at(gaps[i][0], 0, gaps[i][1]), i % 2 == 0);
+			spawn(folk[i][1], at(gaps[i][0] + 1, 0, gaps[i][1] + 1), i % 2 == 1);
+		}
+		spawnKid(at(32, 0, 20), true);
+		spawnKid(at(34, 0, 20), false);
+		spawnMob(EntityType.RABBIT, at(30, 0, 12));
+		spawnMob(EntityType.RABBIT, at(52, 0, 13));
+		spawnMob(EntityType.RABBIT, at(78, 0, 16));
+		spawnMob(EntityType.FOX, at(40, 0, 18));
+		spawnMob(EntityType.BEE, at(26, 2, 8));
+		spawnMob(EntityType.BEE, at(34, 2, 12));
+	}
+
 	// ------------------------------------------------------------------ Fairy Glen (v44)
 
 	/** Fairy Glen is laid out like the other villages (hall, shrine, garden, eight homes) but built of toadstools. */
@@ -892,14 +1180,16 @@ public class HamletPiece extends ScatteredFeaturePiece {
 				flowerBed(fx + 4, 17, fx + 6, 20);
 			}
 		}
-		for (int[] t : new int[][]{{1, 2}, {4, 22}, {44, 7}, {64, 8}, {84, 8}, {44, 27}, {64, 28}, {84, 28}, {100, 12}}) tree(t[0], t[1]);
+		for (int[] t : new int[][]{{1, 2}, {4, 22}, {100, 12}, {52, 31}, {70, 31}}) tree(t[0], t[1]);
 		for (int x : new int[]{3, 29, 33, 45, 57, 69, 81, 93}) {
 			set(x, 0, 14, Blocks.BIRCH_FENCE);
 			set(x, 1, 14, Blocks.BIRCH_FENCE);
 			set(x, 2, 14, Blocks.LANTERN);
 		}
+		fairyExtras();
 		placeFences();
 		spawnFairyFolk();
+		spawnFairyExtras();
 	}
 
 	/** A round toadstool home: a stem tower with windows and a door, a spotted red cap, two beds inside. */

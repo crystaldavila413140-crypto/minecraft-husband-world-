@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "hearthfolk:maple_hollow"
+    "hearthfolk:maple_hollow",
+    "hearthfolk:maple_coast",
+    "hearthfolk:frostbloom_hollow",
+    "hearthfolk:fairy_glen"
   ]
 }

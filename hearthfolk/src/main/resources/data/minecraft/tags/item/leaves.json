@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "hearthfolk:maple_leaves"
+    "hearthfolk:maple_leaves",
+    "hearthfolk:frost_maple_leaves"
   ]
 }
