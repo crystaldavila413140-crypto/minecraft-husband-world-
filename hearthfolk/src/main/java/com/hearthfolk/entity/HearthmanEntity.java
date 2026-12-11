@@ -848,6 +848,7 @@ public class HearthmanEntity extends PathfinderMob {
 		goalSelector.addGoal(3, new StalkerGuardGoal(this));
 		goalSelector.addGoal(3, new StalkerFollowGoal(this));
 		goalSelector.addGoal(5, new StalkerGiftGoal(this));
+		goalSelector.addGoal(2, new StalkerCookGoal(this));
 		goalSelector.addGoal(3, new RescuedFollowGoal(this));
 		goalSelector.addGoal(3, new CheckInGoal(this));
 		goalSelector.addGoal(3, new ActivityGoal(this));
