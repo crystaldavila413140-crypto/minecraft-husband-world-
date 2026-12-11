@@ -67,7 +67,7 @@ public class AgnarCastlePiece extends ScatteredFeaturePiece {
 				in.readFully(b);
 				String s = new String(b, java.nio.charset.StandardCharsets.UTF_8);
 				try {
-					pal[i] = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, s, false).blockState();
+					pal[i] = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), s, false).blockState();
 				} catch (Exception e) {
 					pal[i] = Blocks.AIR.defaultBlockState();
 				}
