@@ -780,6 +780,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case TRAVELER -> new ItemStack(Items.STICK);
 			case HEALER -> new ItemStack(ModItems.HEALING_DRAUGHT);
 			case PRIEST -> new ItemStack(Items.BOOK);
+			case SORTER -> new ItemStack(Items.COPPER_INGOT);
 			default -> ItemStack.EMPTY;
 		};
 		boolean knight = getJob() == Job.KNIGHT;
@@ -840,6 +841,7 @@ public class HearthmanEntity extends PathfinderMob {
 		goalSelector.addGoal(8, new NeighborGiftGoal(this));
 		goalSelector.addGoal(8, new NeighborSocialGoal(this));
 		goalSelector.addGoal(7, new PartyGoal(this));
+		goalSelector.addGoal(5, new SortChestsGoal(this));
 		goalSelector.addGoal(3, new KidPlayGoal(this));
 		goalSelector.addGoal(1, new StalkerCreeperGuardGoal(this));
 		goalSelector.addGoal(2, new StalkerShyGoal(this));
@@ -985,6 +987,7 @@ public class HearthmanEntity extends PathfinderMob {
 		return switch (getJob()) {
 			case WOODCUTTER -> !s.is(ItemTags.SAPLINGS);
 			case COOK -> cookResult(s).isEmpty();
+			case SORTER -> false;
 			case BLACKSMITH -> !(s.is(Items.IRON_INGOT) || s.is(Items.COAL) || s.is(Items.RAW_IRON) || s.is(Items.IRON_ORE));
 			default -> true;
 		};
@@ -1879,6 +1882,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case TRAVELER -> s.is(Items.BREAD) || s.is(Items.COOKED_BEEF) || s.is(Items.MAP) || s.is(Items.COMPASS);
 			case HEALER -> s.is(ItemTags.FLOWERS) || s.is(Items.SWEET_BERRIES) || s.is(ModItems.MAPLE_SYRUP) || s.is(Items.HONEY_BOTTLE);
 			case PRIEST -> s.is(Items.GOLD_INGOT) || s.is(Items.BREAD) || s.is(Items.CANDLE) || s.is(Items.PUMPKIN_PIE);
+			case SORTER -> s.is(Items.COPPER_INGOT) || s.is(Items.RAW_COPPER) || s.is(Items.HONEY_BOTTLE) || s.is(Items.COOKIE);
 		};
 	}
 
@@ -1900,6 +1904,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case TRAVELER -> "bread, steak, maps and compasses";
 			case HEALER -> "flowers, sweet berries, syrup and honey";
 			case PRIEST -> "gold, bread, candles and pumpkin pie";
+			case SORTER -> "copper, honey and cookies";
 		};
 	}
 

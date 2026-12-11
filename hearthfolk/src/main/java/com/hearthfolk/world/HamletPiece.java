@@ -244,6 +244,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		if (variant == 1 || variant == 2) extraBuildings();
 		decorations();
 		if (variant == 1 || variant == 2) ambience();
+		storeRoom(18, 22, true);
 		sheepPen();
 		placeFences();
 		spawnFolk();
@@ -1187,6 +1188,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 			set(x, 2, 14, Blocks.LANTERN);
 		}
 		fairyExtras();
+		storeRoom(10, 33, false);
 		placeFences();
 		spawnFairyFolk();
 		spawnFairyExtras();
@@ -1328,6 +1330,8 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		spawn(Job.FARMER, c[4].world(4, 0, 4), true);
 		spawn(Job.FARMER, c[5].world(3, 0, 3), false);
 		spawn(Job.COOK, c[5].world(4, 0, 4), true);
+		spawn(Job.SORTER, at(14, 0, 36), false);
+		spawn(Job.SORTER, at(15, 0, 36), true);
 		spawn(Job.COOK, c[6].world(3, 0, 3), false);
 		spawn(Job.FARMER, c[6].world(4, 0, 4), true);
 		spawn(Job.STALKER, at(2, 0, 27), false);
@@ -1919,6 +1923,9 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		// somebody is lurking just outside the south edge, watching the village (and whoever walks in)
 		spawn(Job.STALKER, at(12, 0, 29), false);
 		spawn(Job.PRIEST, at(25, 0, 4), false);
+		// two copper sorters keep the chests tidy
+		spawn(Job.SORTER, at(22, 0, 25), false);
+		spawn(Job.SORTER, at(23, 0, 25), true);
 		// knights: one by the plaza, one on the main street
 		spawn(Job.KNIGHT, at(21, 0, 12), false);
 		spawn(Job.KNIGHT, at(60, 0, 17), false);
@@ -2303,6 +2310,65 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		e.setRegion(variant);
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
+	}
+
+	/**
+	 * The inventory room: a plain 9 by 7 storehouse with nothing in it but chests, where the copper sorters work.
+	 * (x0, z0) is its north-west corner; the doorway faces north.
+	 */
+	private void storeRoom(int x0, int z0, boolean path) {
+		int w = 9;
+		int d = 7;
+		BlockState planks = ModBlocks.MAPLE_PLANKS.defaultBlockState();
+		BlockState log = ModBlocks.MAPLE_LOG.defaultBlockState();
+		BlockState cobble = Blocks.COBBLESTONE.defaultBlockState();
+		for (int x = -1; x <= w; x++) {
+			for (int z = -1; z <= d; z++) {
+				for (int y = 0; y <= 6; y++) set(x0 + x, y, z0 + z, Blocks.AIR);
+				set(x0 + x, -1, z0 + z, x < 0 || x >= w || z < 0 || z >= d ? Blocks.GRASS_BLOCK.defaultBlockState() : planks);
+			}
+		}
+		for (int x = 0; x < w; x++) {
+			for (int z = 0; z < d; z++) {
+				boolean edge = x == 0 || x == w - 1 || z == 0 || z == d - 1;
+				if (!edge) continue;
+				boolean corner = (x == 0 || x == w - 1) && (z == 0 || z == d - 1);
+				for (int y = 0; y <= 3; y++) {
+					boolean window = y == 2 && !corner && ((z == d - 1 && x % 2 == 0) || ((x == 0 || x == w - 1) && z == 3));
+					BlockState b = corner ? log : (y == 0 ? cobble : planks);
+					if (window) b = Blocks.GLASS_PANE.defaultBlockState();
+					set(x0 + x, y, z0 + z, b);
+				}
+			}
+		}
+		// doorway on the north wall
+		int dx = x0 + w / 2;
+		for (int y = 0; y <= 1; y++) set(dx, y, z0, Blocks.AIR);
+		set(dx - 1, 2, z0, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false));
+		// flat roof of slabs with a raised ridge of planks
+		for (int x = -1; x <= w; x++) {
+			for (int z = -1; z <= d; z++) {
+				boolean rim = x == -1 || x == w || z == -1 || z == d;
+				set(x0 + x, 4, z0 + z, rim ? Blocks.OAK_SLAB.defaultBlockState() : planks);
+			}
+		}
+		for (int x = 1; x < w - 1; x++) {
+			for (int z = 1; z < d - 1; z++) set(x0 + x, 5, z0 + z, Blocks.OAK_SLAB);
+		}
+		// the chests: seven along the back wall, two on each side wall
+		for (int x = 1; x < w - 1; x++) {
+			set(x0 + x, 0, z0 + d - 2, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH));
+		}
+		for (int z : new int[]{2, 3}) {
+			set(x0 + 1, 0, z0 + z, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.EAST));
+			set(x0 + w - 2, 0, z0 + z, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.WEST));
+		}
+		// lanterns hanging inside
+		set(x0 + 3, 3, z0 + 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		set(x0 + 3, 4, z0 + 3, Blocks.CHAIN);
+		set(x0 + 5, 3, z0 + 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		set(x0 + 5, 4, z0 + 3, Blocks.CHAIN);
+		if (path) pathLine(dx, 16, dx, z0 - 1);
 	}
 
 	private void spawn(Job job, BlockPos pos, boolean female) {

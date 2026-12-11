@@ -64,13 +64,13 @@ public class HearthmanRenderer extends HumanoidMobRenderer<HearthmanEntity, Play
 		if (region <= 0 || region > 3) return base;
 		String path = base.getPath();
 		if (region == 3) {
-			if (path.contains("noble") || path.contains("stalker") || path.contains("fisherman") || path.contains("lodgekeeper")) return base;
+			if (path.contains("noble") || path.contains("stalker") || path.contains("fisherman") || path.contains("lodgekeeper") || path.contains("sorter")) return base;
 			ResourceLocation[] fs = REGIONAL.computeIfAbsent(base, b -> new ResourceLocation[]{null,
 					HearthfolkMod.id(b.getPath().replace(".png", "_coast.png")), HearthfolkMod.id(b.getPath().replace(".png", "_frost.png")),
 					HearthfolkMod.id(b.getPath().replace(".png", "_fairy.png"))});
 			return fs[3];
 		}
-		if (path.contains("noble") || path.contains("stalker") || path.contains("fisherman") || path.contains("lodgekeeper") || path.contains("traveler") || path.contains("healer") || path.contains("priest")) {
+		if (path.contains("noble") || path.contains("stalker") || path.contains("fisherman") || path.contains("lodgekeeper") || path.contains("traveler") || path.contains("healer") || path.contains("priest") || path.contains("sorter")) {
 			return base;
 		}
 		ResourceLocation[] set = REGIONAL.computeIfAbsent(base, b -> new ResourceLocation[]{

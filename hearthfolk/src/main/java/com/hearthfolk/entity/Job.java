@@ -30,7 +30,9 @@ public enum Job {
 	/** Heals the hurt (villagers and the player) and sells healing draughts. Never picked at random. */
 	HEALER("healer", "Healer"),
 	/** Keeps the village chapel: gives blessings and prays for peace. Never picked at random, never marries. */
-	PRIEST("priest", "Priest");
+	PRIEST("priest", "Priest"),
+	/** Copper villagers: carry full stacks between chests and keep the storage sorted. Never picked at random. */
+	SORTER("sorter", "Copper Sorter");
 
 	public final String id;
 	public final String title;
