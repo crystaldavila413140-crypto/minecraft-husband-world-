@@ -29,6 +29,17 @@ public final class ModItems {
 					.usingConvertsTo(net.minecraft.world.item.Items.BOWL)
 					.build())));
 
+	public static final Item HEALING_DRAUGHT = register("healing_draught",
+			new Item(new Item.Properties().stacksTo(8).food(new FoodProperties.Builder()
+					.nutrition(0).saturationModifier(0.0f).alwaysEdible()
+					.effect(new MobEffectInstance(MobEffects.HEAL, 1, 1), 1.0f)
+					.effect(new MobEffectInstance(MobEffects.REGENERATION, 100, 0), 1.0f)
+					.usingConvertsTo(net.minecraft.world.item.Items.GLASS_BOTTLE)
+					.build())));
+
+	public static final Item BANDIT_SPAWN_EGG = register("bandit_spawn_egg",
+			new SpawnEggItem(ModEntities.BANDIT, 0x35402A, 0x8A6A3A, new Item.Properties()));
+
 	public static final Item HEARTHMAN_SPAWN_EGG = register("hearthman_spawn_egg",
 			new SpawnEggItem(ModEntities.HEARTHMAN, 0xB8672E, 0xE8D3A0, new Item.Properties()));
 

@@ -1,5 +1,6 @@
 package com.hearthfolk.world;
 
+import net.minecraft.core.QuartPos;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -23,9 +24,15 @@ public class HamletStructure extends Structure {
 		return onTopOfChunkCenter(context, Heightmap.Types.WORLD_SURFACE_WG, builder -> {
 			int x = context.chunkPos().getMinBlockX();
 			int z = context.chunkPos().getMinBlockZ();
-			builder.addPiece(new HamletPiece(context.random(), x, z));
+			int variant = 0;
+			var biome = context.biomeSource().getNoiseBiome(QuartPos.fromBlock(x + 8), QuartPos.fromBlock(64), QuartPos.fromBlock(z + 8),
+					context.randomState().sampler());
+			if (biome.is(MapleRegion.MAPLE_COAST)) variant = 1;
+			else if (biome.is(MapleRegion.FROSTBLOOM_HOLLOW)) variant = 2;
+			else if (biome.is(MapleRegion.FAIRY_GLEN)) variant = 3;
+			builder.addPiece(new HamletPiece(context.random(), x, z, variant));
 			// Castle Hearthhold stands to the west, close enough to see from the village
-			builder.addPiece(new CastlePiece(context.random(), x - 75, z - 7));
+			builder.addPiece(new CastlePiece(context.random(), x - 75, z - 7, variant));
 			// the Marauder camp is close enough to see its smoke, but well outside the village
 			builder.addPiece(new OutpostPiece(context.random(), x + OUTPOST_DX, z + OUTPOST_DZ));
 		});

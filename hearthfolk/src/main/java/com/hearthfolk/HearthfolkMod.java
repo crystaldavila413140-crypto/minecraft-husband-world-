@@ -10,6 +10,11 @@ import com.hearthfolk.registry.Handbook;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import com.hearthfolk.entity.HearthmanEntity;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -40,12 +45,47 @@ public class HearthfolkMod implements ModInitializer {
 		ModItems.init();
 		ModTabs.init();
 		ModStructures.init();
+		com.hearthfolk.net.HearthNet.init();
+		com.hearthfolk.world.RoadFeature.init();
 		// a stalker follows his player through portals and after respawns, like a loyal dog
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) ->
 				HearthmanEntity.followAcross(player, origin));
 		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
 				HearthmanEntity.followAcross(newPlayer, oldPlayer.serverLevel()));
 		RaidManager.init();
+		net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.register(com.hearthfolk.entity.Kidnap::allowDeath);
+		// travellers set out along the village roads now and then
+		ServerTickEvents.END_WORLD_TICK.register(level -> {
+			if (level.getGameTime() % 600 != 0 || !level.isDay() || level.players().isEmpty()) return;
+			if (level.random.nextInt(2) != 0) return;
+			ServerPlayer p = level.players().get(level.random.nextInt(level.players().size()));
+			com.hearthfolk.world.RoadFeature.spawnTraveler(level, p);
+		});
+		// fairy caravans set out from Fairy Glen with soup to trade
+		ServerTickEvents.END_WORLD_TICK.register(level -> {
+			if (level.getGameTime() % 1200 != 0 || !level.isDay() || level.players().isEmpty()) return;
+			if (level.random.nextInt(2) != 0) return;
+			ServerPlayer p = level.players().get(level.random.nextInt(level.players().size()));
+			com.hearthfolk.world.RoadFeature.spawnFairyCaravan(level, p);
+		});
+		// Bramble Bandits ambush the roads now and then
+		ServerTickEvents.END_WORLD_TICK.register(level -> {
+			if (level.getGameTime() % 400 != 0 || level.players().isEmpty()) return;
+			if (level.random.nextInt(3) != 0) return;
+			ServerPlayer p = level.players().get(level.random.nextInt(level.players().size()));
+			if (p.isCreative() || p.isSpectator()) return;
+			com.hearthfolk.world.RoadFeature.spawnBandits(level, p);
+		});
+		// soft pink rain: when it rains over Maple Hollow, petals drift down around every player
+		ServerTickEvents.END_WORLD_TICK.register(level -> {
+			if (level.getGameTime() % 8 != 0 || !level.isRaining()) return;
+			for (ServerPlayer p : level.players()) {
+				BlockPos head = p.blockPosition();
+				if (!level.getBiome(head).is(com.hearthfolk.world.MapleRegion.MAPLE_HOLLOW)) continue;
+				if (!level.canSeeSky(head)) continue;
+				level.sendParticles(ParticleTypes.CHERRY_LEAVES, p.getX(), p.getY() + 6.0, p.getZ(), 14, 7.0, 1.5, 7.0, 0.02);
+			}
+		});
 		// every player gets the Hearthfolk Handbook the first time they join
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			net.minecraft.server.level.ServerPlayer p = handler.getPlayer();

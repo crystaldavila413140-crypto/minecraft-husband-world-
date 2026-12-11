@@ -123,7 +123,148 @@ public class MarauderEntity extends Monster {
 	@Override
 	public void setTarget(LivingEntity target) {
 		if (kidMarauder) return;
+		if (target instanceof Player p && p.getUUID().equals(truceWith) && level().getGameTime() < truceUntil) return;
 		super.setTarget(target);
+	}
+
+	// ------------------------------------------------------------------ talk (v41)
+
+	private java.util.UUID truceWith;
+	private long truceUntil;
+	private long nextBark;
+
+	private static final String[] NAMES = {"Grak", "Brannoc", "Vosk", "Hurl", "Dretch", "Maren", "Skoll", "Garrick", "Ysolt", "Thorn", "Rook", "Kesh"};
+
+	public String callName() {
+		return "Marauder " + NAMES[Math.floorMod(getUUID().hashCode(), NAMES.length)];
+	}
+
+	public boolean hasTruceWith(Player p) {
+		return p.getUUID().equals(truceWith) && level().getGameTime() < truceUntil;
+	}
+
+	public void grantTruce(java.util.UUID who, long until) {
+		truceWith = who;
+		truceUntil = until;
+		if (getTarget() instanceof Player t && t.getUUID().equals(who)) super.setTarget(null);
+	}
+
+	@Override
+	public boolean hurt(DamageSource source, float amount) {
+		if (source.getEntity() instanceof Player p && p.getUUID().equals(truceWith)) truceUntil = 0;   // strike a marauder and the deal is off
+		return super.hurt(source, amount);
+	}
+
+	public void bark(Player p, String line) {
+		p.sendSystemMessage(Component.literal("<" + callName() + "> " + line).withStyle(ChatFormatting.DARK_RED));
+	}
+
+	private void barkTick() {
+		if (kidMarauder || tickCount % 40 != 0 || level().getGameTime() < nextBark) return;
+		Player p = level().getNearestPlayer(this, 14.0);
+		if (p == null || p.isCreative() || p.isSpectator()) return;
+		var r = getRandom();
+		if (hasTruceWith(p)) {
+			if (r.nextInt(5) == 0) {
+				bark(p, pick(r, "Hmph. You've paid. Keep walking.", "Gold's gold. Don't push your luck, outsider.", "Don't linger."));
+				nextBark = level().getGameTime() + 400;
+			}
+			return;
+		}
+		if (getTarget() == p) {
+			if (getHealth() < getMaxHealth() * 0.3f && r.nextInt(3) == 0) {
+				bark(p, pick(r, "Fall back! This one's tougher than he looks!", "I'm not dying for a stupid camp!"));
+			} else if (r.nextInt(3) == 0) {
+				bark(p, pick(r, "You picked the wrong camp, outsider!", "Cage's got room for one more!", "Nobody asked you to come!",
+						"Run along home, little villager!", "Hah! Is that all you've got?", "Your friends can't save you here!"));
+			} else {
+				return;
+			}
+			nextBark = level().getGameTime() + 160;
+		} else if (outpost != null && !raider && distanceToSqr(p) < 100.0 && r.nextInt(4) == 0) {
+			bark(p, pick(r, "Turn back, outsider. This camp isn't for you.", "You're trespassing. Last warning.", "Keep walking, or you'll sleep in the cage."));
+			nextBark = level().getGameTime() + 300;
+		}
+	}
+
+	private static String pick(net.minecraft.util.RandomSource r, String... lines) {
+		return lines[r.nextInt(lines.length)];
+	}
+
+	@Override
+	public net.minecraft.world.InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
+		if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) return net.minecraft.world.InteractionResult.PASS;
+		if (level().isClientSide) return net.minecraft.world.InteractionResult.sidedSuccess(true);
+		if (player instanceof net.minecraft.server.level.ServerPlayer sp) openMenu(sp, null);
+		return net.minecraft.world.InteractionResult.sidedSuccess(false);
+	}
+
+	private void openMenu(net.minecraft.server.level.ServerPlayer p, String line) {
+		getNavigation().stop();
+		getLookControl().setLookAt(p, 30.0f, 30.0f);
+		java.util.List<com.hearthfolk.net.HearthNet.Opt> o = new java.util.ArrayList<>();
+		if (kidMarauder) {
+			if (line == null) line = pick(getRandom(), "\"Hehe! You're BIG!\"", "\"Papa says outsiders are scary. You don't look scary.\"");
+			o.add(new com.hearthfolk.net.HearthNet.Opt(60, "Say hello"));
+		} else {
+			if (line == null) {
+				line = hasTruceWith(p) ? "\"Hmph. What now, paid friend?\""
+						: pick(getRandom(), "\"What do YOU want, outsider?\"", "\"Talk fast. I'm not feeling patient.\"", "He sizes you up, hand on his weapon.");
+			}
+			o.add(new com.hearthfolk.net.HearthNet.Opt(60, "Talk"));
+			o.add(new com.hearthfolk.net.HearthNet.Opt(61, "Taunt him"));
+			o.add(new com.hearthfolk.net.HearthNet.Opt(62, "Pay for safe passage (3 gold ingots)"));
+			o.add(new com.hearthfolk.net.HearthNet.Opt(63, "Ask about the cage"));
+			o.add(new com.hearthfolk.net.HearthNet.Opt(64, "Demand the captives be freed"));
+		}
+		com.hearthfolk.net.HearthNet.open(p, this, kidMarauder ? "Little Marauder" : callName(), line, o);
+	}
+
+	public void choose(net.minecraft.server.level.ServerPlayer p, int id) {
+		var r = getRandom();
+		switch (id) {
+			case 60 -> openMenu(p, kidMarauder
+					? pick(r, "\"Wanna see my stick? It's the BEST stick.\"", "\"I'm going to be a raider when I grow up!\"")
+					: pick(r, "\"The village folk are soft. Soft folk make easy pickings.\"", "\"Our camp, our rules. Don't forget it.\"",
+					"\"Gold, grain, and the girls from the villages. That's what we take.\"", "\"Say one more word and I'll make it your last.\""));
+			case 61 -> {
+				if (kidMarauder) {
+					openMenu(p, "\"Hey! That's mean!\"");
+					return;
+				}
+				truceUntil = 0;
+				bark(p, pick(r, "Oh, you've done it now!", "I'll teach you manners!", "Big talk! Let's see you back it up!"));
+				super.setTarget(p);
+				p.closeContainer();
+				com.hearthfolk.net.HearthNet.open(p, this, callName(), "He draws his weapon. \"Say your prayers.\"", java.util.List.of());
+			}
+			case 62 -> {
+				int have = 0;
+				for (ItemStack s : p.getInventory().items) if (s.is(Items.GOLD_INGOT)) have += s.getCount();
+				if (have < 3) {
+					openMenu(p, "\"Three gold ingots. I can count, outsider, and you can't afford me.\"");
+					return;
+				}
+				int left = 3;
+				for (ItemStack s : p.getInventory().items) {
+					if (left <= 0) break;
+					if (!s.is(Items.GOLD_INGOT)) continue;
+					int take = Math.min(left, s.getCount());
+					s.shrink(take);
+					left -= take;
+				}
+				long until = level().getGameTime() + 6000L;
+				for (MarauderEntity m : level().getEntitiesOfClass(MarauderEntity.class, getBoundingBox().inflate(32.0))) {
+					if (!m.isKidMarauder()) m.grantTruce(p.getUUID(), until);
+				}
+				openMenu(p, "He weighs the gold and grins. \"Pleasure. The camp leaves you alone for a while. Don't touch our things, and don't draw steel.\"\n\n(Marauders near here won't attack you for five minutes. Hit one and the deal is off.)");
+			}
+			case 63 -> openMenu(p, pick(r, "\"Fine piece of work, that cage. Never been empty for long.\"", "\"Women from the villages. They wait there until we decide.\"",
+					"\"Eight days, then they're ours for good. That's the rule.\""));
+			case 64 -> openMenu(p, pick(r, "\"Ha! Free them yourself, if you can get past us.\"", "\"You? Against the whole camp? Brave. And stupid.\""));
+			default -> {
+			}
+		}
 	}
 
 	/** The health bar floats over the head as the name: [|||||.....] */
@@ -167,7 +308,10 @@ public class MarauderEntity extends Monster {
 	@Override
 	public void aiStep() {
 		super.aiStep();
-		if (!level().isClientSide) updateHealthBar();
+		if (!level().isClientSide) {
+			updateHealthBar();
+			barkTick();
+		}
 		// a raiding party gives up at daybreak and slips away
 		if (!level().isClientSide && raider && level().isDay() && tickCount > 400 && getTarget() == null) {
 			if (level() instanceof ServerLevel sl) {

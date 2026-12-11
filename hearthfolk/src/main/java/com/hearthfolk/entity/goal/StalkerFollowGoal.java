@@ -19,7 +19,7 @@ public class StalkerFollowGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (!mob.isStalker() || mob.isSleeping() || mob.getTarget() != null) return false;
+		if (!mob.isStalker() || mob.isSleeping() || mob.getTarget() != null || mob.isGivenSpace()) return false;
 		target = mob.stalkerPlayer();
 		return target != null && !target.isSpectator() && !target.isSleeping() && !mob.isStalkerAngry()
 				&& mob.distanceToSqr(target) > 25.0; // closer than 5 blocks: just watch

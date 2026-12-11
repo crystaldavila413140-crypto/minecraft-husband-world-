@@ -47,6 +47,8 @@ public final class ModBlocks {
 			new FenceGateBlock(WoodType.OAK, BlockBehaviour.Properties.ofFullCopy(MAPLE_PLANKS)));
 	public static final Block MAPLE_LEAVES = register("maple_leaves",
 			new MapleLeavesBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES).mapColor(MapColor.COLOR_PINK)));
+	public static final Block FROST_MAPLE_LEAVES = register("frost_maple_leaves",
+			new FrostLeavesBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_LEAVES).mapColor(MapColor.SNOW)));
 	public static final Block MAPLE_SAPLING = register("maple_sapling",
 			new SaplingBlock(MAPLE_GROWER, BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_SAPLING)));
 
@@ -66,6 +68,7 @@ public final class ModBlocks {
 		flammable.add(MAPLE_FENCE, 5, 20);
 		flammable.add(MAPLE_FENCE_GATE, 5, 20);
 		flammable.add(MAPLE_LEAVES, 30, 60);
+		flammable.add(FROST_MAPLE_LEAVES, 30, 60);
 		CompostingChanceRegistry.INSTANCE.add(MAPLE_LEAVES, 0.3f);
 		CompostingChanceRegistry.INSTANCE.add(MAPLE_SAPLING, 0.3f);
 	}

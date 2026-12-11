@@ -16,11 +16,13 @@ public final class ModTabs {
 				output.accept(ModItems.HEARTHMAN_SPAWN_EGG);
 				output.accept(ModItems.STALKER_SPAWN_EGG);
 				output.accept(ModItems.MARAUDER_SPAWN_EGG);
+				output.accept(ModItems.BANDIT_SPAWN_EGG);
 				output.accept(com.hearthfolk.registry.Handbook.create());
 				output.accept(ModItems.WEDDING_RING);
 				output.accept(ModItems.MAPLE_SAP);
 				output.accept(ModItems.MAPLE_SYRUP);
 				output.accept(ModItems.HEARTH_STEW);
+				output.accept(ModItems.HEALING_DRAUGHT);
 				output.accept(ModBlocks.MAPLE_LOG);
 				output.accept(ModBlocks.MAPLE_PLANKS);
 				output.accept(ModBlocks.MAPLE_STAIRS);
@@ -28,6 +30,7 @@ public final class ModTabs {
 				output.accept(ModBlocks.MAPLE_FENCE);
 				output.accept(ModBlocks.MAPLE_FENCE_GATE);
 				output.accept(ModBlocks.MAPLE_LEAVES);
+				output.accept(ModBlocks.FROST_MAPLE_LEAVES);
 				output.accept(ModBlocks.MAPLE_SAPLING);
 			})
 			.build();

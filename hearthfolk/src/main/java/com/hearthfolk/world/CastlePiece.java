@@ -48,12 +48,91 @@ public class CastlePiece extends ScatteredFeaturePiece {
 	private RandomSource rand;
 	private int ox, oy, oz;
 
-	public CastlePiece(RandomSource random, int x, int z) {
+	/** 0 = Maple Hollow, 1 = Maple Coast (sandstone and orange terracotta), 2 = Frostbloom Hollow (stone and dark oak). */
+	private int variant;
+
+	public CastlePiece(RandomSource random, int x, int z, int variant) {
 		super(ModStructures.CASTLE_PIECE, x, 64, z, SIZE + TRAIL, 32, SIZE, Direction.NORTH);
+		this.variant = variant;
 	}
 
 	public CastlePiece(CompoundTag tag) {
 		super(ModStructures.CASTLE_PIECE, tag);
+		this.variant = tag.getInt("Variant");
+	}
+
+	@Override
+	protected void addAdditionalSaveData(net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext context, CompoundTag tag) {
+		super.addAdditionalSaveData(context, tag);
+		tag.putInt("Variant", variant);
+	}
+
+	private static final java.util.Map<Block, Block> COAST_SWAP = new java.util.HashMap<>();
+	private static final java.util.Map<Block, Block> FROST_SWAP = new java.util.HashMap<>();
+
+	static {
+		java.util.Map<Block, Block> c = COAST_SWAP;
+		c.put(Blocks.STONE_BRICKS, Blocks.CUT_SANDSTONE);
+		c.put(Blocks.MOSSY_STONE_BRICKS, Blocks.SANDSTONE);
+		c.put(Blocks.CRACKED_STONE_BRICKS, Blocks.SMOOTH_SANDSTONE);
+		c.put(Blocks.STONE_BRICK_STAIRS, Blocks.SANDSTONE_STAIRS);
+		c.put(Blocks.STONE_BRICK_SLAB, Blocks.CUT_SANDSTONE_SLAB);
+		c.put(Blocks.STONE_BRICK_WALL, Blocks.SANDSTONE_WALL);
+		c.put(Blocks.COBBLESTONE, Blocks.SANDSTONE);
+		c.put(Blocks.DEEPSLATE_TILES, Blocks.ORANGE_TERRACOTTA);
+		c.put(Blocks.DEEPSLATE_TILE_STAIRS, Blocks.RED_SANDSTONE_STAIRS);
+		c.put(Blocks.BRICKS, Blocks.ORANGE_TERRACOTTA);
+		c.put(Blocks.RED_WOOL, Blocks.ORANGE_WOOL);
+		c.put(Blocks.RED_CARPET, Blocks.ORANGE_CARPET);
+		c.put(Blocks.RED_WALL_BANNER, Blocks.ORANGE_WALL_BANNER);
+		c.put(Blocks.SPRUCE_PLANKS, Blocks.BIRCH_PLANKS);
+		c.put(Blocks.SPRUCE_STAIRS, Blocks.BIRCH_STAIRS);
+		c.put(Blocks.SPRUCE_SLAB, Blocks.BIRCH_SLAB);
+		c.put(Blocks.SPRUCE_DOOR, Blocks.BIRCH_DOOR);
+		c.put(Blocks.DARK_OAK_PLANKS, Blocks.ACACIA_PLANKS);
+		c.put(Blocks.DARK_OAK_SLAB, Blocks.ACACIA_SLAB);
+		c.put(Blocks.OAK_FENCE, Blocks.BIRCH_FENCE);
+		c.put(Blocks.GRASS_BLOCK, Blocks.SAND);
+		c.put(Blocks.DIRT, Blocks.SAND);
+		c.put(Blocks.DIRT_PATH, Blocks.ORANGE_TERRACOTTA);
+		c.put(Blocks.COARSE_DIRT, Blocks.RED_SAND);
+		c.put(Blocks.PODZOL, Blocks.ORANGE_TERRACOTTA);
+		java.util.Map<Block, Block> f = FROST_SWAP;
+		f.put(Blocks.SPRUCE_PLANKS, Blocks.DARK_OAK_PLANKS);
+		f.put(Blocks.SPRUCE_STAIRS, Blocks.DARK_OAK_STAIRS);
+		f.put(Blocks.SPRUCE_SLAB, Blocks.DARK_OAK_SLAB);
+		f.put(Blocks.SPRUCE_DOOR, Blocks.DARK_OAK_DOOR);
+		f.put(Blocks.OAK_FENCE, Blocks.DARK_OAK_FENCE);
+		f.put(Blocks.BRICKS, Blocks.DEEPSLATE_BRICKS);
+		f.put(Blocks.COBBLESTONE, Blocks.COBBLED_DEEPSLATE);
+		f.put(Blocks.RED_WOOL, Blocks.LIGHT_BLUE_WOOL);
+		f.put(ModBlocks.MAPLE_LOG, Blocks.SPRUCE_LOG);
+		f.put(ModBlocks.MAPLE_LEAVES, ModBlocks.FROST_MAPLE_LEAVES);
+		f.put(Blocks.RED_CARPET, Blocks.BLUE_CARPET);
+		f.put(Blocks.RED_WALL_BANNER, Blocks.LIGHT_BLUE_WALL_BANNER);
+		f.put(Blocks.DEEPSLATE_TILES, Blocks.DARK_OAK_PLANKS);
+		f.put(Blocks.DEEPSLATE_TILE_STAIRS, Blocks.DARK_OAK_STAIRS);
+	}
+
+	/** Fairy Glen: a toadstool keep of pale mushroom stem with red caps for roofs. */
+	private BlockState fairySkin(BlockState s) {
+		Block b = s.getBlock();
+		if (b == Blocks.STONE_BRICKS || b == Blocks.CRACKED_STONE_BRICKS) return Blocks.MUSHROOM_STEM.defaultBlockState();
+		if (b == Blocks.MOSSY_STONE_BRICKS || b == Blocks.COBBLESTONE) return Blocks.MOSSY_COBBLESTONE.defaultBlockState();
+		if (b == Blocks.DEEPSLATE_TILES || b == Blocks.DEEPSLATE_TILE_STAIRS || b == Blocks.BRICKS) return Blocks.RED_MUSHROOM_BLOCK.defaultBlockState();
+		if (b == Blocks.SPRUCE_PLANKS) return Blocks.BIRCH_PLANKS.withPropertiesOf(s);
+		if (b == Blocks.SPRUCE_STAIRS) return Blocks.BIRCH_STAIRS.withPropertiesOf(s);
+		if (b == Blocks.OAK_FENCE) return Blocks.BIRCH_FENCE.withPropertiesOf(s);
+		if (b == ModBlocks.MAPLE_LEAVES) return Blocks.FLOWERING_AZALEA_LEAVES.withPropertiesOf(s);
+		return s;
+	}
+
+	private BlockState skin(BlockState s) {
+		if (variant == 0) return s;
+		if (variant == 3) return fairySkin(s);
+		Block to = (variant == 1 ? COAST_SWAP : FROST_SWAP).get(s.getBlock());
+		if (to == null) return s;
+		return to.withPropertiesOf(s);
 	}
 
 	// ------------------------------------------------------------------ helpers
@@ -64,7 +143,7 @@ public class CastlePiece extends ScatteredFeaturePiece {
 
 	private void set(int x, int y, int z, BlockState state) {
 		BlockPos p = at(x, y, z);
-		if (clip.isInside(p)) level.setBlock(p, state, 2);
+		if (clip.isInside(p)) level.setBlock(p, skin(state), 2);
 	}
 
 	private void set(int x, int y, int z, Block block) {
@@ -629,13 +708,13 @@ public class CastlePiece extends ScatteredFeaturePiece {
 	// ------------------------------------------------------------------ courtyard
 
 	private boolean freeGrass(int x, int z) {
-		return get(x, -1, z).is(Blocks.GRASS_BLOCK) && get(x, 0, z).isAir();
+		return (get(x, -1, z).is(Blocks.GRASS_BLOCK) || (variant == 1 && get(x, -1, z).is(Blocks.SAND))) && get(x, 0, z).isAir();
 	}
 
 	private void pathLine(int x0, int z0, int x1, int z1) {
 		for (int x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
 			for (int z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) {
-				if (get(x, -1, z).is(Blocks.GRASS_BLOCK)) set(x, -1, z, Blocks.DIRT_PATH);
+				if (get(x, -1, z).is(Blocks.GRASS_BLOCK) || (variant == 1 && get(x, -1, z).is(Blocks.SAND))) set(x, -1, z, Blocks.DIRT_PATH);
 			}
 		}
 	}
@@ -779,8 +858,8 @@ public class CastlePiece extends ScatteredFeaturePiece {
 				int top = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, ox + x, oz + z) - 1;
 				BlockPos p = new BlockPos(ox + x, top, oz + z);
 				BlockState s = level.getBlockState(p);
-				if (s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.DIRT) || s.is(Blocks.PODZOL) || s.is(Blocks.COARSE_DIRT)) {
-					level.setBlock(p, Blocks.DIRT_PATH.defaultBlockState(), 2);
+				if (s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.SAND) || s.is(Blocks.DIRT) || s.is(Blocks.PODZOL) || s.is(Blocks.COARSE_DIRT)) {
+					level.setBlock(p, skin(Blocks.DIRT_PATH.defaultBlockState()), 2);
 				}
 			}
 			// a lantern post every eight blocks
@@ -788,8 +867,8 @@ public class CastlePiece extends ScatteredFeaturePiece {
 				int top = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, ox + x, oz + 20);
 				BlockPos base = new BlockPos(ox + x, top, oz + 20);
 				if (level.getBlockState(base).isAir()) {
-					level.setBlock(base, Blocks.OAK_FENCE.defaultBlockState(), 2);
-					level.setBlock(base.above(), Blocks.OAK_FENCE.defaultBlockState(), 2);
+					level.setBlock(base, skin(Blocks.OAK_FENCE.defaultBlockState()), 2);
+					level.setBlock(base.above(), skin(Blocks.OAK_FENCE.defaultBlockState()), 2);
 					level.setBlock(base.above(2), Blocks.LANTERN.defaultBlockState(), 2);
 				}
 			}
@@ -827,6 +906,7 @@ public class CastlePiece extends ScatteredFeaturePiece {
 		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
 		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
 		e.assignJob(job, pos, female);
+		e.setRegion(variant);
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}

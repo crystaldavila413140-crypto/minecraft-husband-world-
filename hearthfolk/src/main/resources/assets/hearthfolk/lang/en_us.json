@@ -17,5 +17,13 @@
   "block.hearthfolk.maple_fence_gate": "Maple Fence Gate",
   "item.hearthfolk.maple_sap": "Maple Sap",
   "entity.hearthfolk.marauder": "Marauder",
-  "item.hearthfolk.marauder_spawn_egg": "Marauder Spawn Egg"
+  "item.hearthfolk.marauder_spawn_egg": "Marauder Spawn Egg",
+  "entity.hearthfolk.butterfly": "Butterfly",
+  "block.hearthfolk.frost_maple_leaves": "Frostbloom Leaves",
+  "biome.hearthfolk.maple_coast": "Maple Coast",
+  "biome.hearthfolk.frostbloom_hollow": "Frostbloom Hollow",
+  "entity.hearthfolk.bandit": "Bramble Bandit",
+  "item.hearthfolk.bandit_spawn_egg": "Bramble Bandit Spawn Egg",
+  "item.hearthfolk.healing_draught": "Healing Draught",
+  "biome.hearthfolk.fairy_glen": "Fairy Glen"
 }

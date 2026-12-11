@@ -24,6 +24,7 @@ public class HobbyGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
+		if (mob.getJob() == com.hearthfolk.entity.Job.TRAVELER) return false;
 		if (!mob.isLeisureTime() || mob.hobbyDoneToday() || mob.isGlum() || mob.isSleeping()) return false;
 		if (mob.getTarget() != null || mob.isFollowingPlayer() || mob.shouldFollowFamily() || mob.getActivityKind() != 0) return false;
 		if (cooldown > 0) {

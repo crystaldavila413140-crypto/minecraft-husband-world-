@@ -20,7 +20,17 @@ public enum Job {
 	/** Goes down the village mine in a group each day and brings ore back to the great hall. Never picked at random. */
 	MINER("miner", "Miner"),
 	/** Lives in a manor, has no trade, looks down on the working folk. Never picked at random. */
-	NOBLE("noble", "Noble");
+	NOBLE("noble", "Noble"),
+	/** Maple Coast only: fishes the harbour and brings the catch to the great hall. Never picked at random. */
+	FISHERMAN("fisherman", "Fisherman"),
+	/** Frostbloom Hollow only: keeps the campfires burning and brews warm syrup. Never picked at random. */
+	LODGEKEEPER("lodgekeeper", "Lodge Keeper"),
+	/** Walks the roads between villages, carrying news. Never picked at random, never marries. */
+	TRAVELER("traveler", "Traveller"),
+	/** Heals the hurt (villagers and the player) and sells healing draughts. Never picked at random. */
+	HEALER("healer", "Healer"),
+	/** Keeps the village chapel: gives blessings and prays for peace. Never picked at random, never marries. */
+	PRIEST("priest", "Priest");
 
 	public final String id;
 	public final String title;
