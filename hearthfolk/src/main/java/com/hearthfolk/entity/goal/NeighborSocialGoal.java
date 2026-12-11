@@ -20,6 +20,10 @@ import java.util.List;
 public class NeighborSocialGoal extends Goal {
 	private enum Kind {CHAT, CARE, SQUABBLE}
 
+	private static final String[] CHAT_LINES = {"Lovely weather.", "How's the family?", "Busy day!", "Did you hear the bell?", "Nice to see you."};
+	private static final String[] SNOB_LINES = {"Mind the hem, peasant.", "The help uses the back path.", "Your boots are on my road.", "Such manners. Dreadful."};
+	private static final String[] WORKER_LINES = {"Fancy coats don't fill bellies.", "Must be nice, never lifting a finger.", "Hmph, high and mighty.", "Go and polish your gold."};
+
 	private final HearthmanEntity mob;
 	private HearthmanEntity other;
 	private Kind kind;
@@ -47,8 +51,13 @@ public class NeighborSocialGoal extends Goal {
 				e -> e != mob && e.isAlive() && !e.isKid() && !e.isSleeping());
 		if (near.isEmpty()) return false;
 		other = near.get(mob.getRandom().nextInt(near.size()));
+		boolean clash = mob.isNoble() != other.isNoble();
 		int f = mob.getFeeling(other.getUUID());
-		if (other.isHurt() && f > -3 && mob.findFoodSlot() >= 0) {
+		if (clash) {
+			// nobles and working folk can't stand each other
+			if (mob.getRandom().nextInt(4) == 0) return false;
+			kind = Kind.SQUABBLE;
+		} else if (other.isHurt() && f > -3 && mob.findFoodSlot() >= 0) {
 			kind = Kind.CARE;
 		} else if (f <= -3) {
 			if (mob.getRandom().nextBoolean()) return false; // mostly keep their distance
@@ -116,6 +125,10 @@ public class NeighborSocialGoal extends Goal {
 				other.addFeeling(mob.getUUID(), 1);
 				mob.hearts(2);
 				other.hearts(2);
+				mob.speak(CHAT_LINES[mob.getRandom().nextInt(CHAT_LINES.length)]);
+				other.speak(CHAT_LINES[other.getRandom().nextInt(CHAT_LINES.length)]);
+				mob.remember("Had a pleasant chat with " + b);
+				other.remember("Had a pleasant chat with " + a);
 				tell(Component.literal(a + " and " + b + " stopped for a chat.").withStyle(ChatFormatting.YELLOW));
 			}
 			case CARE -> {
@@ -135,8 +148,22 @@ public class NeighborSocialGoal extends Goal {
 				}
 			}
 			case SQUABBLE -> {
-				mob.addFeeling(other.getUUID(), -1);
-				other.addFeeling(mob.getUUID(), -1);
+				boolean clash = mob.isNoble() != other.isNoble();
+				mob.addFeeling(other.getUUID(), clash ? -2 : -1);
+				other.addFeeling(mob.getUUID(), clash ? -2 : -1);
+				if (clash) {
+					String[] up = mob.isNoble() ? SNOB_LINES : WORKER_LINES;
+					String[] down = mob.isNoble() ? WORKER_LINES : SNOB_LINES;
+					mob.speak(up[mob.getRandom().nextInt(up.length)]);
+					other.speak(down[other.getRandom().nextInt(down.length)]);
+					mob.remember("Clashed with " + b + (other.isNoble() ? " of the manor" : " from the village"));
+					other.remember("Clashed with " + a + (mob.isNoble() ? " of the manor" : " from the village"));
+				} else {
+					mob.speak("Hmph!");
+					other.speak("Same to you!");
+					mob.remember("Had words with " + b);
+					other.remember("Had words with " + a);
+				}
 				mob.level().playSound(null, other.blockPosition(), SoundEvents.CAT_HISS,
 						net.minecraft.sounds.SoundSource.NEUTRAL, 0.5f, 1.0f);
 				tell(Component.literal(a + " and " + b + " had a squabble.").withStyle(ChatFormatting.RED));

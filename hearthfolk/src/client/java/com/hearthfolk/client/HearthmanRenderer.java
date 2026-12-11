@@ -24,6 +24,17 @@ public class HearthmanRenderer extends HumanoidMobRenderer<HearthmanEntity, Play
 	private static final ResourceLocation BOY_KID_B = HearthfolkMod.id("textures/entity/hearthman_kid_b.png");
 	private static final ResourceLocation GIRL_KID_B = HearthfolkMod.id("textures/entity/hearthwoman_kid_b.png");
 
+	/** The hand-made noble skins: A father, A mother, A son, A daughter, B father, B mother, B daughter. */
+	private static final ResourceLocation[] NOBLE_SKINS = {
+			HearthfolkMod.id("textures/entity/noble_a_father.png"),
+			HearthfolkMod.id("textures/entity/noble_a_mother.png"),
+			HearthfolkMod.id("textures/entity/noble_a_son.png"),
+			HearthfolkMod.id("textures/entity/noble_a_daughter.png"),
+			HearthfolkMod.id("textures/entity/noble_b_father.png"),
+			HearthfolkMod.id("textures/entity/noble_b_mother.png"),
+			HearthfolkMod.id("textures/entity/noble_b_daughter.png")
+	};
+
 	static {
 		for (Job job : Job.values()) {
 			MEN[job.ordinal()] = HearthfolkMod.id("textures/entity/hearthman_" + job.id + ".png");
@@ -45,6 +56,8 @@ public class HearthmanRenderer extends HumanoidMobRenderer<HearthmanEntity, Play
 
 	@Override
 	public ResourceLocation getTextureLocation(HearthmanEntity entity) {
+		int skin = entity.getSkin();
+		if (skin >= 0 && skin < NOBLE_SKINS.length) return NOBLE_SKINS[skin];
 		if (entity.getJob() == Job.KNIGHT && (entity.getUUID().hashCode() & 1) == 1) {
 			return KNIGHT_B;
 		}

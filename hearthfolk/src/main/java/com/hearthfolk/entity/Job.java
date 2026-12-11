@@ -18,7 +18,9 @@ public enum Job {
 	/** Works the forge by the anvil and mends tools for an iron ingot. Never picked at random. */
 	BLACKSMITH("blacksmith", "Blacksmith"),
 	/** Goes down the village mine in a group each day and brings ore back to the great hall. Never picked at random. */
-	MINER("miner", "Miner");
+	MINER("miner", "Miner"),
+	/** Lives in a manor, has no trade, looks down on the working folk. Never picked at random. */
+	NOBLE("noble", "Noble");
 
 	public final String id;
 	public final String title;

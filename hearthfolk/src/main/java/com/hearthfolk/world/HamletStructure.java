@@ -9,6 +9,9 @@ import java.util.Optional;
 
 /** The Hearthfolk hamlet: eight cottages, a great hall, a watchtower, a smithy, a stable, a shrine and a farm. */
 public class HamletStructure extends Structure {
+	/** The raiders' camp stands this far from the village origin (multiples of 16, so it lines up with chunks). */
+	public static final int OUTPOST_DX = 48;
+	public static final int OUTPOST_DZ = -96;
 	public static final MapCodec<HamletStructure> CODEC = simpleCodec(HamletStructure::new);
 
 	public HamletStructure(StructureSettings settings) {
@@ -23,6 +26,8 @@ public class HamletStructure extends Structure {
 			builder.addPiece(new HamletPiece(context.random(), x, z));
 			// Castle Hearthhold stands to the west, close enough to see from the village
 			builder.addPiece(new CastlePiece(context.random(), x - 75, z - 7));
+			// the Marauder camp is close enough to see its smoke, but well outside the village
+			builder.addPiece(new OutpostPiece(context.random(), x + OUTPOST_DX, z + OUTPOST_DZ));
 		});
 	}
 

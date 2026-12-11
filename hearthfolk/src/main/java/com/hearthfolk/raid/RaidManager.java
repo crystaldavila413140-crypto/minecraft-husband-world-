@@ -35,6 +35,9 @@ public final class RaidManager {
 	private static final TagKey<Structure> OUTPOSTS =
 			TagKey.create(Registries.STRUCTURE, HearthfolkMod.id("marauder_outpost"));
 
+	private static final TagKey<Structure> HAMLETS =
+			TagKey.create(Registries.STRUCTURE, HearthfolkMod.id("hamlet"));
+
 	private static long lastDay = -1;
 
 	public static void init() {
@@ -72,6 +75,16 @@ public final class RaidManager {
 		BlockPos village = new BlockPos((int) cx, cy, (int) cz);
 
 		BlockPos found = level.findNearestMapStructure(OUTPOSTS, village, 64, false);
+		// each hamlet has its own camp built in beside it: use that one if it is closer
+		BlockPos hamlet = level.findNearestMapStructure(HAMLETS, village, 12, false);
+		if (hamlet != null) {
+			BlockPos own = new BlockPos(hamlet.getX() + com.hearthfolk.world.HamletStructure.OUTPOST_DX, 0,
+					hamlet.getZ() + com.hearthfolk.world.HamletStructure.OUTPOST_DZ);
+			if (found == null || own.distSqr(new BlockPos(village.getX(), 0, village.getZ()))
+					< found.distSqr(new BlockPos(village.getX(), 0, village.getZ()))) {
+				found = own;
+			}
+		}
 		BlockPos cage = null;
 		if (found != null) {
 			int x = (found.getX() >> 4 << 4) + 8;

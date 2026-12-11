@@ -87,6 +87,15 @@ public class HearthmanEntity extends PathfinderMob {
 	public int activityProgress;
 	private static final EntityDataAccessor<Integer> DATA_TRAIT =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
+	/** What this villager is saying right now (shown beside their name for a few seconds), or "". */
+	private static final EntityDataAccessor<String> DATA_SAY =
+			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.STRING);
+	private int sayUntil;
+	/** Which hand-made skin this villager wears (the noble families), or -1 for the normal skin of their job. */
+	private static final EntityDataAccessor<Integer> DATA_SKIN =
+			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
+	/** Day number until which this villager has heard a scandal about the player and gives a cold shoulder. */
+	private long scandalUntil = -1;
 	private long lastFavDay = -1;
 	private long lastInteract = -1;
 	private long lastCheckInTick = -1;
@@ -178,6 +187,8 @@ public class HearthmanEntity extends PathfinderMob {
 		builder.define(DATA_HYGIENE, 100);
 		builder.define(DATA_INFANT, false);
 		builder.define(DATA_TRAIT, -1);
+		builder.define(DATA_SAY, "");
+		builder.define(DATA_SKIN, -1);
 	}
 
 	public boolean isFemale() {
@@ -280,6 +291,53 @@ public class HearthmanEntity extends PathfinderMob {
 	public Trait getTrait() {
 		int i = entityData.get(DATA_TRAIT);
 		return i < 0 ? null : Trait.byIndex(i);
+	}
+
+	public boolean isNoble() {
+		return getJob() == Job.NOBLE || getSkin() >= 0;
+	}
+
+	public int getSkin() {
+		return entityData.get(DATA_SKIN);
+	}
+
+	public void setSkin(int variant) {
+		entityData.set(DATA_SKIN, variant);
+	}
+
+	/** Say something out loud: it shows beside the name for a few seconds. */
+	public void speak(String text) {
+		if (level().isClientSide) return;
+		entityData.set(DATA_SAY, text);
+		sayUntil = tickCount + 90;
+	}
+
+	public String getSay() {
+		return entityData.get(DATA_SAY);
+	}
+
+	/** Lets neighbours add to this villager's memory list (shown on the info card). */
+	public void remember(String text) {
+		addMemory(text);
+	}
+
+	private boolean coldShoulder(Player p) {
+		return scandalUntil >= 0 && today() < scandalUntil && !(spouse != null && spouse.equals(p.getUUID()));
+	}
+
+	/** Gossip reaches this villager: for a few days they won't warm to the player. */
+	private void hearScandal(Player player, String who) {
+		scandalUntil = today() + (isNoble() ? 4 : 3);
+		addMemory("Heard that " + player.getName().getString() + " married " + who + " while already wed");
+		if (!isStalker() && !isKid()) speak(isNoble() ? "Scandalous!" : "Did you hear? Shocking...");
+	}
+
+	private void snub(Player player) {
+		lookAt(player, 30.0f, 30.0f);
+		getNavigation().stop();
+		speak(getTrait() == Trait.GRUMPY ? "Hmph." : isNoble() ? "We do not speak to your sort." : "I've heard what you did...");
+		say(player, Component.literal(displayName() + " turns away. The village is still talking about the scandal.")
+				.withStyle(ChatFormatting.GRAY));
 	}
 
 	private void addMemory(String text) {
@@ -486,9 +544,23 @@ public class HearthmanEntity extends PathfinderMob {
 
 	/** Called on the existing spouses when the player marries somebody else. */
 	private void betrayal(Player player) {
-		for (HearthmanEntity h : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(80.0),
-				e -> e != this && e.isMarried() && player.getUUID().equals(e.spouse))) {
+		java.util.List<HearthmanEntity> wronged = level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(80.0),
+				e -> e != this && e.isMarried() && player.getUUID().equals(e.spouse));
+		for (HearthmanEntity h : wronged) {
 			h.feelBetrayed(player, this);
+		}
+		if (wronged.isEmpty()) return;
+		// the whole village hears about it
+		for (HearthmanEntity h : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(70.0),
+				e -> e != this && !e.isKid() && !e.isStalker() && !wronged.contains(e))) {
+			h.hearScandal(player, displayName());
+		}
+		if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+			sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 90, 25));
+			sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(
+					Component.literal("Word is spreading through the village...").withStyle(ChatFormatting.GRAY)));
+			sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+					Component.literal("Caught in a scandal!").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD)));
 		}
 	}
 
@@ -620,6 +692,11 @@ public class HearthmanEntity extends PathfinderMob {
 	public Component getDisplayName() {
 		Component base = super.getDisplayName();
 		if (isStalker()) return base;
+		String say = getSay();
+		if (!say.isEmpty()) {
+			return Component.empty().append(base).append(Component.literal("  "))
+					.append(Component.literal("\u201c" + say + "\u201d").withStyle(isNoble() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.WHITE, ChatFormatting.ITALIC));
+		}
 		return Component.empty().append(base).append(Component.literal("  "))
 				.append(needBar("Food", getHunger(), ChatFormatting.GOLD)).append(Component.literal("  "))
 				.append(needBar("Clean", getHygiene(), ChatFormatting.AQUA));
@@ -976,6 +1053,7 @@ public class HearthmanEntity extends PathfinderMob {
 					|| s.is(Items.COOKIE) || s.is(Items.HONEY_BOTTLE) || s.is(Items.PUMPKIN_PIE) || s.is(ModItems.MAPLE_SYRUP);
 			case BLACKSMITH -> s.is(Items.IRON_INGOT) || s.is(Items.COAL) || s.is(Items.COOKED_BEEF) || s.is(Items.GOLD_INGOT);
 			case MINER -> s.is(Items.COOKED_BEEF) || s.is(Items.BREAD) || s.is(Items.COAL) || s.is(Items.GOLDEN_CARROT);
+			case NOBLE -> s.is(Items.GOLDEN_APPLE) || s.is(Items.GOLD_INGOT) || s.is(Items.CAKE) || s.is(Items.HONEY_BOTTLE) || s.is(Items.PUMPKIN_PIE);
 		};
 	}
 
@@ -991,6 +1069,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case STALKER -> "flowers, sweet berries, cake, cookies, honey and syrup";
 			case BLACKSMITH -> "iron ingots, coal, gold and steak";
 			case MINER -> "steak, bread, coal and golden carrots";
+			case NOBLE -> "golden apples, gold, cake and honey";
 		};
 	}
 
@@ -1008,6 +1087,15 @@ public class HearthmanEntity extends PathfinderMob {
 		if (level().isClientSide) return InteractionResult.sidedSuccess(true);
 
 		setup();
+		if (coldShoulder(player) && !isKid() && !(gift && isFavorite(held))) {
+			snub(player);
+			return InteractionResult.sidedSuccess(false);
+		}
+		if (coldShoulder(player) && gift) {
+			// a favourite treat thaws things a little
+			scandalUntil = Math.max(today(), scandalUntil - 1);
+			speak("...Thank you. I suppose.");
+		}
 		if (ring) {
 			propose(player, held);
 		} else if (gift) {
@@ -1100,6 +1188,7 @@ public class HearthmanEntity extends PathfinderMob {
 			needsTick();
 			carryTick();
 			emoteTick();
+			if (tickCount > sayUntil && !getSay().isEmpty()) entityData.set(DATA_SAY, "");
 		}
 	}
 
@@ -1110,6 +1199,20 @@ public class HearthmanEntity extends PathfinderMob {
 	public void emote(int kind, int ticks) {
 		entityData.set(DATA_EMOTE, kind);
 		emoteTicks = ticks;
+	}
+
+	private String greeting() {
+		if (isNoble()) return "Good day.";
+		Trait t = getTrait();
+		if (t == null) return "Hello there!";
+		return switch (t) {
+			case CHEERFUL -> "Hello, hello!";
+			case SHY -> "...hi.";
+			case ADVENTUROUS -> "Fancy an adventure?";
+			case HOMEBODY -> "Cosy day, isn't it?";
+			case GRUMPY -> "Hmph. Morning.";
+			case ROMANTIC -> "Lovely to see you!";
+		};
 	}
 
 	private void emoteTick() {
@@ -1126,6 +1229,10 @@ public class HearthmanEntity extends PathfinderMob {
 		}
 		if (getEmote() != EMOTE_NONE) entityData.set(DATA_EMOTE, EMOTE_NONE);
 		if (tickCount % 20 != 0 || isSleeping() || isStalker()) return;
+		if (getSay().isEmpty() && !isKid() && random.nextInt(60) == 0) {
+			if (getHunger() < 25) speak("I'm starving...");
+			else if (getHygiene() < 25) speak("I could do with a wash.");
+		}
 		// frightened by marauders close by (knights and fighters stand their ground)
 		if (getJob() != Job.KNIGHT && getTarget() == null
 				&& !level().getEntitiesOfClass(MarauderEntity.class, getBoundingBox().inflate(12.0, 4.0, 12.0),
@@ -1140,6 +1247,7 @@ public class HearthmanEntity extends PathfinderMob {
 			if (near != null && !near.isSpectator() && getFeeling(near.getUUID()) >= 0 && hasLineOfSight(near)) {
 				emote(EMOTE_WAVE, 50);
 				getLookControl().setLookAt(near, 30.0f, 30.0f);
+				speak(greeting());
 				nextWave = now + 600 + random.nextInt(600);
 			}
 		}
@@ -1215,7 +1323,7 @@ public class HearthmanEntity extends PathfinderMob {
 
 	/** Women are taken alive by marauders; elders and men are not. */
 	public boolean canBeKidnapped() {
-		return isFemale() && !isKid() && getJob() != Job.ELDER && getJob() != Job.STALKER && !captive;
+		return isFemale() && !isKid() && getJob() != Job.ELDER && getJob() != Job.STALKER && getJob() != Job.NOBLE && !captive;
 	}
 
 	public void capture(BlockPos cell) {
@@ -1599,7 +1707,7 @@ public class HearthmanEntity extends PathfinderMob {
 
 	private void growUp() {
 		Player parent = getSpousePlayer();
-		setJob(Job.byIndex(random.nextInt(4)));
+		setJob(getSkin() >= 0 ? Job.NOBLE : Job.byIndex(random.nextInt(4)));
 		spouse = null;
 		birthDay = -1;
 		applyScale(false);
@@ -1926,6 +2034,8 @@ public class HearthmanEntity extends PathfinderMob {
 		tag.putLong("LastInteract", lastInteract);
 		tag.putLong("LastCheckIn", lastCheckInTick);
 		tag.putLong("SulkUntil", sulkUntilDay);
+		tag.putLong("ScandalUntil", scandalUntil);
+		tag.putInt("SkinVariant", getSkin());
 		net.minecraft.nbt.ListTag ml = new net.minecraft.nbt.ListTag();
 		for (String m : memories) ml.add(net.minecraft.nbt.StringTag.valueOf(m));
 		tag.put("Memories", ml);
@@ -1975,6 +2085,8 @@ public class HearthmanEntity extends PathfinderMob {
 		if (tag.contains("LastInteract")) lastInteract = tag.getLong("LastInteract");
 		if (tag.contains("LastCheckIn")) lastCheckInTick = tag.getLong("LastCheckIn");
 		if (tag.contains("SulkUntil")) sulkUntilDay = tag.getLong("SulkUntil");
+		if (tag.contains("ScandalUntil")) scandalUntil = tag.getLong("ScandalUntil");
+		if (tag.contains("SkinVariant")) setSkin(tag.getInt("SkinVariant"));
 		memories.clear();
 		net.minecraft.nbt.ListTag mem = tag.getList("Memories", 8);
 		for (int i = 0; i < mem.size(); i++) memories.add(mem.getString(i));

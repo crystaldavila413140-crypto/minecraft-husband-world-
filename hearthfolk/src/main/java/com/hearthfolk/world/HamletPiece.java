@@ -49,7 +49,7 @@ import java.util.Set;
 public class HamletPiece extends ScatteredFeaturePiece {
 	public static final int SIZE = 31;
 	/** The hamlet is wider than it is deep: three extra cottages stand on the east side. */
-	public static final int SIZE_X = 63;
+	public static final int SIZE_X = 118;
 	/** Total depth of the plot: the village itself plus the miners' hut and mine to the south. */
 	public static final int DEPTH = 72;
 	private static final ResourceKey<LootTable> SHRINE_LOOT =
@@ -64,6 +64,8 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	private BoundingBox clip;
 	private RandomSource rand;
 	private int ox, oy, oz;
+	/** Extra shift so a whole block of buildings (drawn at their old coordinates) can be moved as one. */
+	private int sx, sz;
 	private final List<int[]> fenceCells = new ArrayList<>();
 
 	public HamletPiece(RandomSource random, int x, int z) {
@@ -77,7 +79,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	// ------------------------------------------------------------------ low level helpers
 
 	private BlockPos at(int x, int y, int z) {
-		return new BlockPos(ox + x, oy + y, oz + z);
+		return new BlockPos(ox + sx + x, oy + y, oz + sz + z);
 	}
 
 	private void set(int x, int y, int z, BlockState state) {
@@ -161,21 +163,20 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		paths();
 		greatHall();
 		shrine(12, 2);
-		farm();
 		pigPen();
-		// Cottage 1 (NW, door south), 2 (SW, door north), 3 (E, door west) - three different roof colours.
-		house(2, 2, Rotation.NONE, Blocks.BRICK_STAIRS, Blocks.BRICKS, Blocks.RED_BED, Blocks.PINK_BED);
-		house(2, 22, Rotation.CLOCKWISE_180, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_PLANKS, Blocks.BLUE_BED, Blocks.LIGHT_BLUE_BED);
-		house(23, 13, Rotation.CLOCKWISE_90, Blocks.ACACIA_STAIRS, Blocks.ACACIA_PLANKS, Blocks.ORANGE_BED, Blocks.YELLOW_BED);
-		house(33, 2, Rotation.NONE, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_PLANKS, Blocks.GREEN_BED, Blocks.LIME_BED);
-		house(33, 22, Rotation.CLOCKWISE_180, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICKS, Blocks.PURPLE_BED, Blocks.MAGENTA_BED);
-		house(40, 13, Rotation.CLOCKWISE_90, Blocks.BIRCH_STAIRS, Blocks.BIRCH_PLANKS, Blocks.CYAN_BED, Blocks.WHITE_BED);
-		// two more cottages, so the village has two new streets
-		house(25, 22, Rotation.CLOCKWISE_180, Blocks.JUNGLE_STAIRS, Blocks.JUNGLE_PLANKS, Blocks.GRAY_BED, Blocks.LIGHT_GRAY_BED);
-		house(40, 2, Rotation.NONE, Blocks.CHERRY_STAIRS, Blocks.CHERRY_PLANKS, Blocks.BROWN_BED, Blocks.BLACK_BED);
+		for (int i = 0; i < HOUSES.length; i++) {
+			Object[] h = HOUSES[i];
+			house((Integer) h[0], (Integer) h[1], (Rotation) h[2], (Block) h[3], (Block) h[4], (Block) h[5], (Block) h[6]);
+		}
+		// the working end of the village (tower, forge, stable) is drawn at its old coordinates and moved east
+		sx = EAST;
 		watchtower(55, 2);
 		smithy(49, 11);
 		stable();
+		sx = 0;
+		field();
+		manor(MANOR_A_X, MANOR_Z, Blocks.DEEPSLATE_TILE_STAIRS, Blocks.PURPLE_BED, Blocks.MAGENTA_BED);
+		manor(MANOR_B_X, MANOR_Z, Blocks.DEEPSLATE_TILE_STAIRS, Blocks.BLUE_BED, Blocks.LIGHT_BLUE_BED);
 		mine();
 		lamps();
 		decorations();
@@ -184,10 +185,34 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		spawnFolk();
 	}
 
-	/** Flatten the whole 31x31 plot: clear trees and bumps, lay grass, fill dips with dirt. */
+	/** Where the east end (watchtower, smithy, stable) is moved to. */
+	private static final int EAST = 56;
+	private static final int MANOR_Z = 35;
+	private static final int MANOR_A_X = 90;
+	private static final int MANOR_B_X = 105;
+
+	/** The eight cottages: two long rows of four, a whole lane apart. {x, z, rotation, roof, ridge, bed, bed} */
+	private static final Object[][] HOUSES = {
+			{32, 3, Rotation.NONE, Blocks.BIRCH_STAIRS, Blocks.BIRCH_PLANKS, Blocks.CYAN_BED, Blocks.WHITE_BED},
+			{52, 3, Rotation.NONE, Blocks.BRICK_STAIRS, Blocks.BRICKS, Blocks.RED_BED, Blocks.PINK_BED},
+			{72, 3, Rotation.NONE, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_PLANKS, Blocks.GREEN_BED, Blocks.LIME_BED},
+			{92, 3, Rotation.NONE, Blocks.CHERRY_STAIRS, Blocks.CHERRY_PLANKS, Blocks.BROWN_BED, Blocks.BLACK_BED},
+			{32, 22, Rotation.CLOCKWISE_180, Blocks.ACACIA_STAIRS, Blocks.ACACIA_PLANKS, Blocks.ORANGE_BED, Blocks.YELLOW_BED},
+			{52, 22, Rotation.CLOCKWISE_180, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICKS, Blocks.PURPLE_BED, Blocks.MAGENTA_BED},
+			{72, 22, Rotation.CLOCKWISE_180, Blocks.JUNGLE_STAIRS, Blocks.JUNGLE_PLANKS, Blocks.GRAY_BED, Blocks.LIGHT_GRAY_BED},
+			{92, 22, Rotation.CLOCKWISE_180, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_PLANKS, Blocks.BLUE_BED, Blocks.LIGHT_BLUE_BED},
+	};
+
+	private Frame houseFrame(int i) {
+		Object[] h = HOUSES[i];
+		return new Frame((Integer) h[0], (Integer) h[1], (Rotation) h[2]);
+	}
+
+	/** Flatten the village (31 rows), the wide field and manor ground to the south-east. */
 	private void prepareGround() {
 		for (int x = 0; x < SIZE_X; x++) {
-			for (int z = 0; z < SIZE; z++) {
+			int zEnd = x >= 38 ? 52 : SIZE;
+			for (int z = 0; z < zEnd; z++) {
 				if (!inClip(x, z)) continue;
 				for (int y = 0; y <= 20; y++) {
 					if (!get(x, y, z).isAir()) set(x, y, z, Blocks.AIR);
@@ -205,7 +230,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	}
 
 	private void pathAt(int x, int z) {
-		if (x < 0 || z < 0 || x >= SIZE_X || z >= SIZE) return;
+		if (x < 0 || z < 0 || x >= SIZE_X || z >= DEPTH) return;
 		if (get(x, -1, z).is(Blocks.GRASS_BLOCK)) set(x, -1, z, Blocks.DIRT_PATH);
 	}
 
@@ -217,21 +242,22 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	private void paths() {
 		pathLine(15, 9, 15, 29);   // shrine <-> plaza <-> south
-		pathLine(1, 15, 39, 15);   // west <-> east (now all the way to the new east cottages)
-		pathLine(5, 9, 5, 14);     // cottage 1 door
-		pathLine(5, 16, 5, 21);    // cottage 2 door
-		pathLine(18, 16, 22, 16);  // cottage 3 door
-		pathLine(24, 11, 24, 14);  // farm gate
-		pathLine(36, 9, 36, 14);   // cottage 4 door
-		pathLine(36, 16, 36, 21);  // cottage 5 door
-		pathLine(37, 16, 39, 16);  // cottage 6 (grandparents) door
-		pathLine(15, 20, 28, 20);  // south road to cottage 7
-		pathLine(28, 20, 28, 21);  // cottage 7 door
-		pathLine(36, 9, 43, 9);    // cottage 8 door
-		pathLine(43, 9, 43, 12);
+		pathLine(1, 15, 99, 15);   // the long main street, from the castle road to the east end
+		for (int i = 0; i < HOUSES.length; i++) {
+			int fx = (Integer) HOUSES[i][0];
+			if (i < 4) pathLine(fx + 3, 10, fx + 3, 14);   // north row doors
+			else pathLine(fx + 3, 16, fx + 3, 21);          // south row doors
+		}
+		pathLine(99, 9, 99, 15);   // link up to the east end
+		pathLine(100, 16, 100, 33); // lane down to the manors
+		pathLine(89, 33, 116, 33); // the manor street
+		pathLine(45, 16, 45, 31);  // lane to the big field
+		// the east end, drawn at its old coordinates (moved east by EAST)
+		sx = EAST;
 		pathLine(44, 9, 58, 9);    // east wing road to the watchtower
 		pathLine(52, 9, 52, 10);   // smithy door
 		pathLine(54, 9, 54, 19);   // road to the stable
+		sx = 0;
 	}
 
 	// ------------------------------------------------------------------ great hall
@@ -510,38 +536,38 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	// ------------------------------------------------------------------ farm
 
-	private void farm() {
-		for (int x = 21; x <= 27; x++) {
-			for (int z = 3; z <= 9; z++) {
-				boolean water = x == 24 && z == 6;
+	/**
+	 * One big open field of crops with no fences: rows of wheat, carrots and potatoes, with little
+	 * water squares every nine blocks so all the soil stays wet. Lies south of the cottages.
+	 */
+	private void field() {
+		final int x0 = 41, x1 = 85, z0 = 32, z1 = 47;
+		for (int x = x0; x <= x1; x++) {
+			for (int z = z0; z <= z1; z++) {
+				boolean water = (x - 45) % 9 == 0 && (z - 36) % 9 == 0;
 				if (water) {
 					set(x, -1, z, Blocks.WATER);
 					continue;
 				}
 				set(x, -1, z, Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE, 7));
-				Block crop = switch (x % 3) {
+				Block crop = switch (((x - x0) / 3 + (z - z0) / 4) % 3) {
 					case 0 -> Blocks.WHEAT;
 					case 1 -> Blocks.CARROTS;
 					default -> Blocks.POTATOES;
 				};
-				int age = rand.nextBoolean() ? 7 : rand.nextInt(7);
+				int age = rand.nextInt(100) < 60 ? 7 : rand.nextInt(7);
 				set(x, 0, z, crop.defaultBlockState().setValue(BlockStateProperties.AGE_7, age));
 			}
 		}
-		// fence around it, with a gap at the south gate (24,10)
-		for (int x = 20; x <= 28; x++) {
-			fence(x, 2);
-			if (x != 24) fence(x, 10);
+		// a couple of scarecrows and some hay
+		for (int x : new int[]{49, 67}) {
+			set(x, 0, z0 - 1, Blocks.OAK_FENCE);
+			set(x, 1, z0 - 1, Blocks.HAY_BLOCK);
+			set(x, 2, z0 - 1, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH));
 		}
-		for (int z = 3; z <= 9; z++) {
-			fence(20, z);
-			fence(28, z);
-		}
-		// scarecrow
-		set(19, 0, 2, Blocks.OAK_FENCE);
-		set(19, 1, 2, Blocks.HAY_BLOCK);
-		set(19, 2, 2, Blocks.CARVED_PUMPKIN.defaultBlockState().setValue(CarvedPumpkinBlock.FACING, Direction.SOUTH));
-		set(24, 0, 11, Blocks.LANTERN);
+		set(x0 - 1, 0, 40, Blocks.HAY_BLOCK);
+		set(x0 - 1, 0, 41, Blocks.HAY_BLOCK);
+		set(x1 + 1, 0, 40, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
 	}
 
 	// ------------------------------------------------------------------ pig pen (so the hunter always has a herd)
@@ -564,7 +590,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	}
 
 	private void fence(int x, int z) {
-		fenceCells.add(new int[]{x, z});
+		fenceCells.add(new int[]{x + sx, z + sz});
 	}
 
 	/** Fences placed through setBlock don't auto-connect, so work out the connections ourselves. */
@@ -652,11 +678,139 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		for (int x = 3; x <= 4; x++) {
 			for (int z = 2; z <= 4; z++) f.set(x, 0, z, Blocks.RED_CARPET);
 		}
+		// a pantry chest (food in, harvest out), a campfire for the cooks and a little wash pool out front
+		f.set(1, 0, 3, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.EAST));
+		BlockPos pantry = f.world(1, 0, 3);
+		if (clip.isInside(pantry)) RandomizableContainer.setBlockEntityLootTable(level, rand, pantry, LARDER_LOOT);
+		f.set(4, 0, 8, Blocks.CAMPFIRE);
+		f.set(5, -1, 8, Blocks.WATER);
+		f.set(6, -1, 8, Blocks.WATER);
 		// porch lantern post beside the door
 		f.set(1, 0, 7, Blocks.OAK_FENCE);
 		f.set(1, 1, 7, Blocks.OAK_FENCE);
 		f.set(1, 2, 7, Blocks.LANTERN);
 		f.set(5, 0, 7, Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true));
+	}
+
+	// ------------------------------------------------------------------ noble manor
+
+	/**
+	 * A grand two-storey manor for a noble family (11 x 9, door in the north wall): polished stone base,
+	 * quartz walls, dark oak frame, a slate-dark roof, a dining hall downstairs and bedchambers upstairs.
+	 */
+	private void manor(int fx, int fz, Block roofStairs, Block bedA, Block bedB) {
+		BlockState base = Blocks.POLISHED_ANDESITE.defaultBlockState();
+		BlockState wall = Blocks.QUARTZ_BRICKS.defaultBlockState();
+		BlockState frame = Blocks.DARK_OAK_LOG.defaultBlockState();
+		BlockState glass = Blocks.GLASS_PANE.defaultBlockState();
+		BlockState floor2 = Blocks.DARK_OAK_PLANKS.defaultBlockState();
+		for (int x = 0; x <= 10; x++) {
+			for (int z = 0; z <= 8; z++) {
+				set(fx + x, -1, fz + z, Blocks.STONE_BRICKS);
+				boolean edge = x == 0 || x == 10 || z == 0 || z == 8;
+				boolean corner = (x == 0 || x == 10) && (z == 0 || z == 8);
+				boolean pillar = corner || (z == 0 || z == 8) && (x == 3 || x == 7) || (x == 0 || x == 10) && z == 4;
+				if (!edge) {
+					set(fx + x, 4, fz + z, floor2); // upstairs floor
+					continue;
+				}
+				for (int y = 0; y <= 7; y++) {
+					if (y == 4) set(fx + x, y, fz + z, frame);
+					else if (pillar) set(fx + x, y, fz + z, frame);
+					else if (y == 0) set(fx + x, y, fz + z, base);
+					else set(fx + x, y, fz + z, wall);
+				}
+			}
+		}
+		// tall windows (two high) on both storeys
+		int[][] windows = {{2, 0}, {8, 0}, {2, 8}, {5, 8}, {8, 8}, {0, 2}, {0, 6}, {10, 6}};
+		for (int[] w : windows) {
+			for (int y : new int[]{1, 2, 5, 6}) set(fx + w[0], y, fz + w[1], glass);
+		}
+		// front door (north wall), dark oak, with a lamp post either side
+		BlockState door = Blocks.DARK_OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.NORTH)
+				.setValue(DoorBlock.HINGE, DoorHingeSide.LEFT).setValue(DoorBlock.OPEN, false);
+		set(fx + 5, 0, fz, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+		set(fx + 5, 1, fz, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+		set(fx + 5, 2, fz, Blocks.CHISELED_QUARTZ_BLOCK);
+		set(fx + 5, 3, fz, Blocks.CHISELED_QUARTZ_BLOCK);
+		for (int dx : new int[]{2, 8}) {
+			set(fx + dx, 0, fz - 1, Blocks.STONE_BRICK_WALL);
+			set(fx + dx, 1, fz - 1, Blocks.STONE_BRICK_WALL);
+			set(fx + dx, 2, fz - 1, Blocks.LANTERN);
+		}
+		// front steps
+		set(fx + 4, -1, fz - 1, Blocks.STONE_BRICKS);
+		set(fx + 5, -1, fz - 1, Blocks.STONE_BRICKS);
+		set(fx + 6, -1, fz - 1, Blocks.STONE_BRICKS);
+		pathAt(fx + 5, fz - 2);
+		// roof: dark slate stairs, ridge along x
+		BlockState ridge = Blocks.DEEPSLATE_TILE_SLAB.defaultBlockState();
+		for (int k = 0; k <= 4; k++) {
+			for (int x = -1; x <= 11; x++) {
+				set(fx + x, 8 + k, fz - 1 + k, roofStairs.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+				set(fx + x, 8 + k, fz + 9 - k, roofStairs.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+			}
+		}
+		for (int x = -1; x <= 11; x++) set(fx + x, 12, fz + 4, ridge);
+		for (int gx : new int[]{0, 10}) {
+			for (int k = 0; k <= 3; k++) {
+				for (int z = k; z <= 8 - k; z++) set(fx + gx, 8 + k, fz + z, wall);
+			}
+		}
+		// ---- ground floor: a dining hall with a long table, chairs, a hearth and a bookshelf wall
+		for (int x = 2; x <= 8; x++) {
+			for (int z = 2; z <= 6; z++) set(fx + x, 0, fz + z, Blocks.PURPLE_CARPET);
+		}
+		for (int x = 3; x <= 7; x++) {
+			set(fx + x, 0, fz + 4, Blocks.DARK_OAK_FENCE);
+			set(fx + x, 1, fz + 4, Blocks.DARK_OAK_PRESSURE_PLATE);
+			set(fx + x, 0, fz + 3, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+			set(fx + x, 0, fz + 5, Blocks.DARK_OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+		}
+		for (int x : new int[]{3, 5, 7}) set(fx + x, 3, fz + 4, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		for (int x = 1; x <= 4; x++) {
+			set(fx + x, 0, fz + 7, Blocks.BOOKSHELF);
+			set(fx + x, 1, fz + 7, Blocks.BOOKSHELF);
+			set(fx + x, 2, fz + 7, Blocks.BOOKSHELF);
+		}
+		set(fx + 9, 0, fz + 5, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		set(fx + 9, 0, fz + 6, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.WEST));
+		BlockPos pantry = at(fx + 9, 0, fz + 6);
+		if (clip.isInside(pantry)) RandomizableContainer.setBlockEntityLootTable(level, rand, pantry, LARDER_LOOT);
+		// two little ornamental pools in the front garden (the family wash here)
+		set(fx + 3, -1, fz - 2, Blocks.WATER);
+		set(fx + 7, -1, fz - 2, Blocks.WATER);
+		set(fx + 8, 0, fz + 7, Blocks.SMOKER.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.NORTH));
+		set(fx + 7, 0, fz + 7, Blocks.CRAFTING_TABLE);
+		set(fx + 1, 0, fz + 1, Blocks.POTTED_AZURE_BLUET);
+		set(fx + 9, 0, fz + 1, Blocks.POTTED_ALLIUM);
+		// ladder up to the bedchambers (opening in the floor over the ladder)
+		set(fx + 9, 4, fz + 2, Blocks.AIR);
+		for (int y = 0; y <= 4; y++) {
+			set(fx + 9, y, fz + 2, Blocks.LADDER.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
+		}
+		set(fx + 10, 4, fz + 2, frame);
+		// ---- upstairs: two grand beds, a wardrobe wall, a rug and a chandelier
+		for (int i = 0; i < 2; i++) {
+			Block bed = i == 0 ? bedA : bedB;
+			int bx = 2 + i * 2;
+			set(fx + bx, 5, fz + 1, bed.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.FOOT));
+			set(fx + bx, 5, fz + 2, bed.defaultBlockState().setValue(BedBlock.FACING, Direction.SOUTH).setValue(BedBlock.PART, BedPart.HEAD));
+		}
+		for (int x = 2; x <= 8; x++) {
+			for (int z = 3; z <= 6; z++) set(fx + x, 5, fz + z, Blocks.RED_CARPET);
+		}
+		for (int x = 6; x <= 9; x++) {
+			set(fx + x, 5, fz + 7, Blocks.BOOKSHELF);
+			set(fx + x, 6, fz + 7, Blocks.BOOKSHELF);
+		}
+		set(fx + 8, 7, fz + 4, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		set(fx + 2, 7, fz + 4, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		// ---- small formal garden in front: hedge corners and flower pots
+		BlockState hedge = Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+		for (int dx : new int[]{0, 1, 9, 10}) set(fx + dx, 0, fz - 1, hedge);
+		for (int dx : new int[]{0, 10}) set(fx + dx, 0, fz - 2, hedge);
 	}
 
 	// ------------------------------------------------------------------ shrine / temple
@@ -714,7 +868,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 			Blocks.BLUE_ORCHID};
 
 	private boolean freeGrass(int x, int z) {
-		return x >= 0 && z >= 0 && x < SIZE_X && z < SIZE && get(x, -1, z).is(Blocks.GRASS_BLOCK) && get(x, 0, z).isAir();
+		return x >= 0 && z >= 0 && x < SIZE_X && z < DEPTH && get(x, -1, z).is(Blocks.GRASS_BLOCK) && get(x, 0, z).isAir();
 	}
 
 	private void flowerBed(int x0, int z0, int x1, int z1) {
@@ -779,29 +933,46 @@ public class HamletPiece extends ScatteredFeaturePiece {
 	}
 
 	private void decorations() {
+		// the civic centre
 		well(8, 12);
-		stall(29, 9, Blocks.RED_WOOL, Blocks.WHITE_WOOL);
-		stall(41, 24, Blocks.BLUE_WOOL, Blocks.WHITE_WOOL);
 		stall(6, 17, Blocks.YELLOW_WOOL, Blocks.WHITE_WOOL);
 		flowerBed(9, 3, 11, 8);
-		flowerBed(29, 3, 32, 7);
-		flowerBed(41, 11, 45, 12);
-		flowerBed(24, 29, 31, 30);
 		flowerBed(9, 20, 11, 21);
 		flowerBed(1, 10, 4, 13);
-		flowerBed(56, 11, 61, 12);
-		flowerBed(48, 29, 56, 30);
-		for (int[] t : new int[][]{{8, 9}, {31, 12}, {43, 21}, {20, 29}, {32, 20}, {8, 19}, {44, 29}, {46, 10}, {22, 10}, {60, 13}, {47, 20}, {61, 25}}) {
+		flowerBed(20, 3, 28, 8);          // the village green where the old little farm used to be
+		flowerBed(24, 29, 31, 30);
+		for (int[] t : new int[][]{{8, 9}, {22, 10}, {8, 19}, {20, 29}, {25, 5}, {27, 9}, {3, 4}, {3, 26}}) {
 			tree(t[0], t[1]);
 		}
-		// hay bales and crates by the farm, benches along the roads
-		set(20, 0, 8, Blocks.HAY_BLOCK);
-		set(20, 0, 9, Blocks.HAY_BLOCK);
-		set(28, 0, 11, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
-		set(30, 0, 14, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
-		set(34, 0, 16, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
 		set(10, 0, 14, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
 		set(21, 0, 19, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
+		// market stalls along the main street
+		stall(47, 17, Blocks.RED_WOOL, Blocks.WHITE_WOOL);
+		stall(64, 11, Blocks.BLUE_WOOL, Blocks.WHITE_WOOL);
+		stall(84, 17, Blocks.GREEN_WOOL, Blocks.WHITE_WOOL);
+		// gardens in front of every cottage, and trees in the gaps between them
+		for (int i = 0; i < HOUSES.length; i++) {
+			int fx = (Integer) HOUSES[i][0];
+			if (i < 4) {
+				flowerBed(fx, 11, fx + 2, 12);
+				flowerBed(fx + 4, 11, fx + 6, 12);
+				tree(fx + 11, 5);
+				if (fx + 13 < 100) tree(fx + 13, 9);
+			} else {
+				flowerBed(fx, 18, fx + 2, 19);
+				flowerBed(fx + 4, 18, fx + 6, 19);
+				tree(fx + 11, 26);
+				if (fx + 13 < 100) tree(fx + 13, 21);
+			}
+		}
+		// the east end (moved east like the buildings)
+		sx = EAST;
+		flowerBed(56, 11, 61, 12);
+		flowerBed(48, 29, 56, 30);
+		for (int[] t : new int[][]{{46, 10}, {60, 13}, {47, 20}}) tree(t[0], t[1]);
+		sx = 0;
+		// a few trees round the edge of the field and the manors
+		for (int[] t : new int[][]{{39, 36}, {39, 44}, {87, 36}, {87, 44}, {50, 50}, {70, 50}}) tree(t[0], t[1]);
 	}
 
 	/** Sheep and cows for the village, in a pen of their own south of the cottages. */
@@ -821,64 +992,75 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	/** A few lamp posts along the long east-west road. */
 	private void lamps() {
-		for (int x : new int[]{9, 21, 31, 37, 47, 57}) {
+		for (int x : new int[]{9, 21, 33, 45, 57, 69, 81, 93}) {
 			set(x, 0, 14, Blocks.OAK_FENCE);
 			set(x, 1, 14, Blocks.OAK_FENCE);
 			set(x, 2, 14, Blocks.LANTERN);
 		}
+		// a lamp every so often down the lanes to the field and manors
+		for (int z : new int[]{20, 26, 30}) {
+			for (int x : new int[]{44, 46, 99, 101}) {
+				set(x, 0, z, Blocks.OAK_FENCE);
+				set(x, 1, z, Blocks.LANTERN);
+			}
+		}
 	}
 
 	private void spawnFolk() {
-		Frame c1 = new Frame(2, 2, Rotation.NONE);
-		Frame c2 = new Frame(2, 22, Rotation.CLOCKWISE_180);
-		Frame c3 = new Frame(23, 13, Rotation.CLOCKWISE_90);
-		spawn(Job.WOODCUTTER, c1.world(3, 0, 3), false);
-		spawn(Job.HUNTER, c2.world(3, 0, 3), false);
-		spawn(Job.COOK, c3.world(3, 0, 3), false);
-		spawn(Job.FARMER, at(24, 0, 12), false);
-		// and three women, one more in each cottage
-		spawn(Job.COOK, c1.world(4, 0, 4), true);
-		spawn(Job.WOODCUTTER, c2.world(4, 0, 4), true);
-		spawn(Job.FARMER, c3.world(4, 0, 4), true);
-		// two more cottages on the east side
-		Frame c4 = new Frame(33, 2, Rotation.NONE);
-		Frame c5 = new Frame(33, 22, Rotation.CLOCKWISE_180);
-		spawn(Job.WOODCUTTER, c4.world(3, 0, 3), false);
-		spawn(Job.COOK, c4.world(4, 0, 4), true);
-		spawn(Job.FARMER, c5.world(3, 0, 3), false);
-		spawn(Job.HUNTER, c5.world(4, 0, 4), true);
-		// cottage 6: the grandparents, with two little ones to look after
-		Frame c6 = new Frame(40, 13, Rotation.CLOCKWISE_90);
-		spawn(Job.ELDER, c6.world(3, 0, 3), false);
-		spawn(Job.ELDER, c6.world(4, 0, 4), true);
-		spawnKid(c6.world(3, 0, 4), false);
-		spawnKid(c6.world(4, 0, 3), true);
+		Frame[] c = new Frame[HOUSES.length];
+		for (int i = 0; i < c.length; i++) c[i] = houseFrame(i);
+		// north row, west to east: the grandparents (with two little ones), then three young couples
+		spawn(Job.ELDER, c[0].world(3, 0, 3), false);
+		spawn(Job.ELDER, c[0].world(4, 0, 4), true);
+		spawnKid(c[0].world(3, 0, 4), false);
+		spawnKid(c[0].world(4, 0, 3), true);
+		spawn(Job.WOODCUTTER, c[1].world(3, 0, 3), false);
+		spawn(Job.COOK, c[1].world(4, 0, 4), true);
+		spawn(Job.WOODCUTTER, c[2].world(3, 0, 3), false);
+		spawn(Job.COOK, c[2].world(4, 0, 4), true);
+		spawn(Job.COOK, c[3].world(3, 0, 3), false);
+		spawn(Job.HUNTER, c[3].world(4, 0, 4), true);
+		// south row, west to east: the gardeners live nearest the big field
+		spawn(Job.COOK, c[4].world(3, 0, 3), false);
+		spawn(Job.FARMER, c[4].world(4, 0, 4), true);
+		spawn(Job.FARMER, c[5].world(3, 0, 3), false);
+		spawn(Job.HUNTER, c[5].world(4, 0, 4), true);
+		spawn(Job.FARMER, c[6].world(3, 0, 3), false);
+		spawn(Job.WOODCUTTER, c[6].world(4, 0, 4), true);
+		spawn(Job.HUNTER, c[7].world(3, 0, 3), false);
+		spawn(Job.WOODCUTTER, c[7].world(4, 0, 4), true);
+		// a gardener who works the field edge
+		spawn(Job.FARMER, at(60, 0, 30), false);
 		// somebody is lurking just outside the south edge, watching the village (and whoever walks in)
 		spawn(Job.STALKER, at(12, 0, 29), false);
-		// the knight stands guard by the plaza
+		// knights: one by the plaza, one on the main street
 		spawn(Job.KNIGHT, at(21, 0, 12), false);
-		// two more cottages: south-east (7) and far north-east (8)
-		Frame c7 = new Frame(25, 22, Rotation.CLOCKWISE_180);
-		Frame c8 = new Frame(40, 2, Rotation.NONE);
-		spawn(Job.FARMER, c7.world(3, 0, 3), false);
-		spawn(Job.WOODCUTTER, c7.world(4, 0, 4), true);
-		spawn(Job.COOK, c8.world(3, 0, 3), false);
-		spawn(Job.HUNTER, c8.world(4, 0, 4), true);
-		// a second knight guards the east end of the road
-		spawn(Job.KNIGHT, at(38, 0, 17), false);
-		// the great hall's own cooks, the tower guard, the smith's knight and the stable hand
+		spawn(Job.KNIGHT, at(60, 0, 17), false);
+		// the great hall's own cooks, and three cave miners who bunk in the hall and walk down the mine together
 		spawn(Job.COOK, at(13, 0, 14), false);
 		spawn(Job.COOK, at(17, 0, 14), true);
-		spawn(Job.KNIGHT, at(58, 0, 6), false);
-		spawn(Job.BLACKSMITH, at(52, 0, 14), false);
-		spawn(Job.BLACKSMITH, at(53, 0, 15), true);
-		// three cave miners bunk in the great hall and walk down the village mine together
 		spawnMiner(at(15, 0, 13), false);
 		spawnMiner(at(14, 0, 13), false);
 		spawnMiner(at(16, 0, 13), true);
+		// the east end: tower guard, smiths and the stable hand
+		sx = EAST;
+		spawn(Job.KNIGHT, at(58, 0, 6), false);
+		spawn(Job.BLACKSMITH, at(52, 0, 14), false);
+		spawn(Job.BLACKSMITH, at(53, 0, 15), true);
 		spawn(Job.FARMER, at(53, 0, 23), true);
 		spawnAnimal(EntityType.HORSE, at(51, 0, 24));
 		spawnAnimal(EntityType.HORSE, at(56, 0, 25));
+		sx = 0;
+		// the two noble families
+		// family A (the first manor): father, mother, a son and a daughter
+		spawnNoble(at(MANOR_A_X + 4, 0, MANOR_Z + 4), false, 0, false);
+		spawnNoble(at(MANOR_A_X + 6, 0, MANOR_Z + 4), true, 1, false);
+		spawnNoble(at(MANOR_A_X + 3, 0, MANOR_Z + 6), false, 2, true);
+		spawnNoble(at(MANOR_A_X + 7, 0, MANOR_Z + 6), true, 3, true);
+		// family B (the second manor): father, mother and a daughter
+		spawnNoble(at(MANOR_B_X + 4, 0, MANOR_Z + 4), false, 4, false);
+		spawnNoble(at(MANOR_B_X + 6, 0, MANOR_Z + 4), true, 5, false);
+		spawnNoble(at(MANOR_B_X + 5, 0, MANOR_Z + 6), true, 6, true);
 		// farm animals
 		spawnAnimal(EntityType.SHEEP, at(10, 0, 25));
 		spawnAnimal(EntityType.SHEEP, at(12, 0, 26));
@@ -1213,6 +1395,20 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		e.assignJob(Job.MINER, pos, female);
 		e.setMine(at(25, 0, 31), at(25, 0, 39), at(25, -14, 53), at(25, -14, 60),
 				at(34, -14, 54), at(34, -28, 68), at(25, -28, 60));
+		e.setPersistenceRequired();
+		level.addFreshEntityWithPassengers(e);
+	}
+
+	/** A noble with one of the hand-made skins (0..6); children are toddlers who grow up into nobles. */
+	private void spawnNoble(BlockPos pos, boolean female, int skin, boolean child) {
+		if (!clip.isInside(pos)) return;
+		HearthmanEntity e = ModEntities.HEARTHMAN.create(level.getLevel());
+		if (e == null) return;
+		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
+		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
+		if (child) e.assignKid(pos, female);
+		else e.assignJob(Job.NOBLE, pos, female);
+		e.setSkin(skin);
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}

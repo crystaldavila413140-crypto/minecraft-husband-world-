@@ -17,6 +17,7 @@ final class GoalUtil {
 	/** Closest block (to the Hearthman) near his home that matches. Scans a box, so call it sparingly. */
 	static BlockPos findNearest(HearthmanEntity e, int radius, Predicate<BlockPos> test) {
 		BlockPos center = e.getHome();
+		if (radius == RADIUS && e.getJob() == com.hearthfolk.entity.Job.FARMER) radius = 22; // the big field is wide
 		BlockPos best = null;
 		double bestDist = Double.MAX_VALUE;
 		for (BlockPos p : BlockPos.betweenClosed(center.offset(-radius, -HEIGHT, -radius), center.offset(radius, HEIGHT, radius))) {
