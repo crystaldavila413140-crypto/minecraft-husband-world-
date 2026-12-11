@@ -56,6 +56,7 @@ public class HobbyGoal extends Goal {
 		mob.restoreGear();
 		if (doing >= 500) {
 			mob.markHobby();
+			mob.addFun(15);
 			mob.hearts(3);
 			mob.remember("Spent the afternoon " + mob.getHobby().title.toLowerCase());
 		}

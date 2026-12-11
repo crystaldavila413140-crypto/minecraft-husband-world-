@@ -77,6 +77,10 @@ public class HearthmanEntity extends PathfinderMob {
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> DATA_HYGIENE =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> DATA_FUN =
+			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> DATA_LOVE =
+			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Boolean> DATA_INFANT =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.BOOLEAN);
 	public static final int EMOTE_WASH = 8, EMOTE_FISH = 9;
@@ -188,6 +192,8 @@ public class HearthmanEntity extends PathfinderMob {
 		builder.define(DATA_EMOTE, 0);
 		builder.define(DATA_HUNGER, 100);
 		builder.define(DATA_HYGIENE, 100);
+		builder.define(DATA_FUN, 70);
+		builder.define(DATA_LOVE, 0);
 		builder.define(DATA_INFANT, false);
 		builder.define(DATA_TRAIT, -1);
 		builder.define(DATA_SAY, "");
@@ -743,7 +749,9 @@ public class HearthmanEntity extends PathfinderMob {
 		}
 		return Component.empty().append(base).append(Component.literal("  "))
 				.append(needBar("Food", getHunger(), ChatFormatting.GOLD)).append(Component.literal("  "))
-				.append(needBar("Clean", getHygiene(), ChatFormatting.AQUA));
+				.append(needBar("Clean", getHygiene(), ChatFormatting.AQUA)).append(Component.literal("  "))
+				.append(needBar("Fun", getFun(), ChatFormatting.LIGHT_PURPLE))
+				.append(getLove() > 0 ? Component.literal("  ").append(needBar("\u2665", getLove(), ChatFormatting.RED)) : Component.empty());
 	}
 
 	private void applyScale(boolean kid) {
@@ -831,6 +839,7 @@ public class HearthmanEntity extends PathfinderMob {
 		goalSelector.addGoal(7, new TendFireGoal(this));
 		goalSelector.addGoal(8, new NeighborGiftGoal(this));
 		goalSelector.addGoal(8, new NeighborSocialGoal(this));
+		goalSelector.addGoal(7, new PartyGoal(this));
 		goalSelector.addGoal(3, new KidPlayGoal(this));
 		goalSelector.addGoal(1, new StalkerCreeperGuardGoal(this));
 		goalSelector.addGoal(2, new StalkerShyGoal(this));
@@ -1221,6 +1230,115 @@ public class HearthmanEntity extends PathfinderMob {
 		return stalkerMood;
 	}
 
+	// ------------------------------------------------------------------ social life (v47)
+
+	private UUID crush;
+	private UUID jealousOf;
+	private long jealousUntil = -1;
+	private UUID makeUpWith;
+	private long makeUpAt = -1;
+	private boolean funInit = true;
+	private final java.util.ArrayList<Object[]> lineQueue = new java.util.ArrayList<>();
+	/** Where this villager is dancing right now (others nearby may join), or null. */
+	public BlockPos danceSpot;
+
+	public int getFun() {
+		return entityData.get(DATA_FUN);
+	}
+
+	public void addFun(int d) {
+		entityData.set(DATA_FUN, net.minecraft.util.Mth.clamp(getFun() + d, 0, 100));
+	}
+
+	public int getLove() {
+		return entityData.get(DATA_LOVE);
+	}
+
+	public UUID getCrush() {
+		return crush;
+	}
+
+	public void setCrush(UUID id) {
+		crush = id;
+	}
+
+	public void setJealous(UUID rival, long until) {
+		jealousOf = rival;
+		jealousUntil = until;
+	}
+
+	public UUID takeJealousy() {
+		if (jealousOf == null || level().getGameTime() > jealousUntil) {
+			jealousOf = null;
+			return null;
+		}
+		UUID r = jealousOf;
+		jealousOf = null;
+		return r;
+	}
+
+	public void scheduleMakeUp(UUID other, long at) {
+		makeUpWith = other;
+		makeUpAt = at;
+	}
+
+	public UUID takeMakeUp() {
+		if (makeUpWith == null || level().getGameTime() < makeUpAt) return null;
+		UUID u = makeUpWith;
+		makeUpWith = null;
+		return u;
+	}
+
+	/** Say something a little later (for conversations, where each person speaks in turn). */
+	public void sayLater(String text, int delayTicks) {
+		lineQueue.add(new Object[]{tickCount + delayTicks, text});
+	}
+
+	private void queueTick() {
+		if (lineQueue.isEmpty() || tickCount % 10 != 0) return;
+		Object[] first = lineQueue.get(0);
+		if (tickCount >= (Integer) first[0]) {
+			lineQueue.remove(0);
+			speak((String) first[1]);
+			sayUntil = tickCount + 100;
+		}
+	}
+
+	/** Fun slowly drains; whoever they are fond of is tracked as a crush, and the love bar follows their feeling. */
+	private void socialTick() {
+		if (level().isClientSide || isStalker()) return;
+		if (isInfant() || isKid()) {
+			entityData.set(DATA_FUN, 100);
+			return;
+		}
+		if (funInit) {
+			funInit = false;
+			entityData.set(DATA_FUN, 45 + random.nextInt(46));
+		}
+		if (tickCount % 300 == 0 && !isSleeping() && getFun() > 0) addFun(-1);
+		if (getFun() < 25 && tickCount % 1200 == 0 && !isSleeping()) speak("I'm so bored...");
+		if (tickCount % 400 == 0 && canCourt()) {
+			HearthmanEntity cur = null;
+			if (crush != null) {
+				for (HearthmanEntity e : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(48.0), e -> e.getUUID().equals(crush))) cur = e;
+			}
+			if (cur == null || !canCourt(cur)) {
+				crush = null;
+				int best = 0;
+				for (HearthmanEntity c : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(40.0), e -> e != this && e.isAlive())) {
+					if (canCourt(c) && getFeeling(c.getUUID()) > best) {
+						best = getFeeling(c.getUUID());
+						crush = c.getUUID();
+					}
+				}
+			}
+		}
+		int love = 0;
+		if (crush != null && canCourt()) love = net.minecraft.util.Mth.clamp(getFeeling(crush) * 10, 0, 100);
+		else if (mate != null) love = net.minecraft.util.Mth.clamp(60 + getFeeling(mate) * 4, 60, 100);
+		if (love != getLove()) entityData.set(DATA_LOVE, love);
+	}
+
 	// ------------------------------------------------------------------ travellers (v40)
 
 	private int[] route;
@@ -1357,6 +1475,8 @@ public class HearthmanEntity extends PathfinderMob {
 		if (scandalUntil >= 0 && today() < scandalUntil) s -= 2;
 		if (lastDinnerDay == today()) s += 1;
 		if (lastHobbyDay == today()) s += 1;
+		if (!isKid() && getFun() < 20) s -= 1;
+		else if (getFun() >= 80) s += 1;
 		return s;
 	}
 
@@ -1900,6 +2020,7 @@ public class HearthmanEntity extends PathfinderMob {
 		if (captive && !level().isClientSide && tickCount % 100 == 0) captiveTick();
 		if (!level().isClientSide) {
 			needsTick();
+			queueTick();
 			carryTick();
 			emoteTick();
 			if (tickCount > sayUntil && !getSay().isEmpty()) entityData.set(DATA_SAY, "");
@@ -2202,6 +2323,8 @@ public class HearthmanEntity extends PathfinderMob {
 		player.sendSystemMessage(Component.literal("Hunger: " + getHunger() + "%   Cleanliness: " + getHygiene() + "%")
 				.withStyle(ChatFormatting.GOLD));
 		if (!isStalker() && !isKid()) {
+			player.sendSystemMessage(Component.literal("Fun: " + getFun() + "%" + (crush != null && getLove() > 0 ? "   Love: " + getLove() + "%" : ""))
+					.withStyle(ChatFormatting.LIGHT_PURPLE));
 			player.sendSystemMessage(Component.literal("Hobby: " + getHobby().title + (hobbyDoneToday() ? "  (enjoyed today)" : "")).withStyle(ChatFormatting.AQUA));
 		}
 		player.sendSystemMessage(Component.literal("Likes: " + likes()).withStyle(ChatFormatting.GREEN));
@@ -2313,6 +2436,7 @@ public class HearthmanEntity extends PathfinderMob {
 	}
 
 	private void familyTick() {
+		socialTick();
 		// feelings slowly fade back towards neutral (every ~2 minutes)
 		if (tickCount % 2400 == 0 && !feelings.isEmpty()) {
 			feelings.replaceAll((k, v) -> v > 0 ? v - 1 : v < 0 ? v + 1 : 0);
@@ -2898,6 +3022,8 @@ public class HearthmanEntity extends PathfinderMob {
 		tag.put("Memories", ml);
 		tag.putInt("Hunger", getHunger());
 		tag.putInt("Hygiene", getHygiene());
+		tag.putInt("Fun", getFun());
+		if (crush != null) tag.putUUID("Crush", crush);
 		tag.putBoolean("Infant", isInfant());
 		tag.put("HearthInv", inventory.createTag(registryAccess()));
 		net.minecraft.nbt.ListTag fl = new net.minecraft.nbt.ListTag();
@@ -2976,6 +3102,8 @@ public class HearthmanEntity extends PathfinderMob {
 			entityData.set(DATA_HYGIENE, tag.getInt("Hygiene"));
 		}
 		entityData.set(DATA_INFANT, tag.getBoolean("Infant"));
+		if (tag.contains("Fun")) entityData.set(DATA_FUN, tag.getInt("Fun"));
+		crush = tag.hasUUID("Crush") ? tag.getUUID("Crush") : null;
 		stalkerGrudge = tag.getInt("StalkerGrudge");
 		stalkerOwner = tag.hasUUID("StalkerOwner") ? tag.getUUID("StalkerOwner") : null;
 		if (tag.contains("StalkerMood")) stalkerMood = tag.getInt("StalkerMood");
