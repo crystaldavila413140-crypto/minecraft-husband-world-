@@ -32,7 +32,12 @@ public class HamletStructure extends Structure {
 			else if (biome.is(MapleRegion.FAIRY_GLEN)) variant = 3;
 			builder.addPiece(new HamletPiece(context.random(), x, z, variant));
 			// Castle Hearthhold stands to the west, close enough to see from the village
-			builder.addPiece(new CastlePiece(context.random(), x - 75, z - 7, variant));
+			if (variant == 0) {
+				// the Castle of Agnar: gate on its east side lines up with the village's main street
+				builder.addPiece(new AgnarCastlePiece(context.random(), x - 100, z - 18));
+			} else {
+				builder.addPiece(new CastlePiece(context.random(), x - 75, z - 7, variant));
+			}
 			// the Marauder camp is close enough to see its smoke, but well outside the village
 			builder.addPiece(new OutpostPiece(context.random(), x + OUTPOST_DX, z + OUTPOST_DZ));
 		});

@@ -4,7 +4,7 @@ import com.hearthfolk.entity.HearthmanEntity;
 import com.hearthfolk.entity.Job;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.world.entity.InteractionHand;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.levelgen.Heightmap;
 

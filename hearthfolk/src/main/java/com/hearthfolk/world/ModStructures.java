@@ -15,6 +15,10 @@ public final class ModStructures {
 			BuiltInRegistries.STRUCTURE_PIECE, HearthfolkMod.id("castle"),
 			(StructurePieceType.ContextlessType) CastlePiece::new);
 
+	public static final StructurePieceType AGNAR_CASTLE_PIECE = Registry.register(
+			BuiltInRegistries.STRUCTURE_PIECE, HearthfolkMod.id("agnar_castle"),
+			(StructurePieceType.ContextlessType) AgnarCastlePiece::new);
+
 	public static final StructureType<HamletStructure> HAMLET_TYPE = Registry.register(
 			BuiltInRegistries.STRUCTURE_TYPE, HearthfolkMod.id("hamlet"),
 			() -> HamletStructure.CODEC);
