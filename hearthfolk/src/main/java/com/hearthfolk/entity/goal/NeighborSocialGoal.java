@@ -27,6 +27,7 @@ public class NeighborSocialGoal extends Goal {
 	private final HearthmanEntity mob;
 	private HearthmanEntity other;
 	private Kind kind;
+	private boolean flirt;
 	private int cooldown;
 	private int timer;
 	private int talk;
@@ -39,7 +40,7 @@ public class NeighborSocialGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (!mob.canWork()) return false;
+		if (!mob.canMingle() || (mob.isGlum() && mob.getRandom().nextBoolean())) return false;
 		if (cooldown > 0) {
 			cooldown--;
 			return false;
@@ -51,6 +52,17 @@ public class NeighborSocialGoal extends Goal {
 				e -> e != mob && e.isAlive() && !e.isKid() && !e.isSleeping());
 		if (near.isEmpty()) return false;
 		other = near.get(mob.getRandom().nextInt(near.size()));
+		flirt = false;
+		if (mob.canCourt() && mob.getRandom().nextInt(3) != 0) {
+			// drawn to the single neighbour they like best
+			int bestF = -1;
+			for (HearthmanEntity c : near) {
+				if (mob.canCourt(c) && mob.getFeeling(c.getUUID()) > bestF) {
+					bestF = mob.getFeeling(c.getUUID());
+					other = c;
+				}
+			}
+		}
 		boolean clash = mob.isNoble() != other.isNoble();
 		int f = mob.getFeeling(other.getUUID());
 		if (clash) {
@@ -64,13 +76,14 @@ public class NeighborSocialGoal extends Goal {
 			kind = Kind.SQUABBLE;
 		} else {
 			kind = Kind.CHAT;
+			flirt = mob.canCourt(other) && f > -3;
 		}
 		return true;
 	}
 
 	@Override
 	public boolean canContinueToUse() {
-		return other != null && other.isAlive() && timer < 500 && mob.canWork();
+		return other != null && other.isAlive() && timer < 500 && mob.canMingle();
 	}
 
 	@Override
@@ -127,6 +140,26 @@ public class NeighborSocialGoal extends Goal {
 				other.hearts(2);
 				mob.speak(CHAT_LINES[mob.getRandom().nextInt(CHAT_LINES.length)]);
 				other.speak(CHAT_LINES[other.getRandom().nextInt(CHAT_LINES.length)]);
+				String g1 = mob.pickGossip();
+				String g2 = other.pickGossip();
+				if (g1 != null && !other.knows(g1)) {
+					other.hearNews(g1);
+					mob.speak("Psst... did you hear?");
+					other.speak("No! Really?");
+				} else if (g2 != null && !mob.knows(g2)) {
+					mob.hearNews(g2);
+					other.speak("Psst... did you hear?");
+					mob.speak("No! Really?");
+				}
+				if (flirt) {
+					mob.addFeeling(other.getUUID(), 2);
+					other.addFeeling(mob.getUUID(), 2);
+					mob.sparks(ParticleTypes.HEART, 2);
+					other.sparks(ParticleTypes.HEART, 2);
+					mob.remember("Is growing fond of " + b);
+					other.remember("Is growing fond of " + a);
+					if (mob.getFeeling(other.getUUID()) >= 6 && other.getFeeling(mob.getUUID()) >= 6) mob.wed(other);
+				}
 				mob.remember("Had a pleasant chat with " + b);
 				other.remember("Had a pleasant chat with " + a);
 				tell(Component.literal(a + " and " + b + " stopped for a chat.").withStyle(ChatFormatting.YELLOW));

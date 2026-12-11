@@ -58,10 +58,14 @@ public class ActivityGoal extends Goal {
 		mob.getNavigation().stop();
 		BlockPos water = mob.getActivityWater();
 		boolean fishing = mob.getActivityKind() == 1;
-		if (fishing && water != null) mob.getLookControl().setLookAt(water.getX() + 0.5, water.getY(), water.getZ() + 0.5);
+		boolean cooking = mob.getActivityKind() == 3;
+		if ((fishing || cooking) && water != null) mob.getLookControl().setLookAt(water.getX() + 0.5, water.getY(), water.getZ() + 0.5);
 		else mob.getLookControl().setLookAt(player, 20.0f, 20.0f);
 		if (age % 10 == 0) mob.emote(fishing ? HearthmanEntity.EMOTE_FISH : HearthmanEntity.EMOTE_EAT, 14);
 		if (mob.level() instanceof ServerLevel sl) {
+			if (cooking && water != null && age % 20 == 0) {
+				sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, water.getX() + 0.5, water.getY() + 1.0, water.getZ() + 0.5, 1, 0.1, 0.1, 0.1, 0.01);
+			}
 			if (fishing && water != null && age % 25 == 0) {
 				sl.sendParticles(ParticleTypes.FISHING, water.getX() + 0.5, water.getY() + 1.0, water.getZ() + 0.5, 4, 0.3, 0.05, 0.3, 0.02);
 			}

@@ -270,50 +270,51 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	/** The village's timber longhall: central hearth, kitchen along the north wall, feasting tables, smoke hole. */
 	private void greatHall() {
-		final int X = 11, Z = 11;
+		final int X = 6, Z = 11, W = 18, C = 9; // 19 wide, 9 deep, centre column C
 		BlockState planks = ModBlocks.MAPLE_PLANKS.defaultBlockState();
 		BlockState log = ModBlocks.MAPLE_LOG.defaultBlockState();
 		BlockState glass = Blocks.GLASS.defaultBlockState();
-		for (int hx = 0; hx <= 8; hx++) {
+		for (int hx = 0; hx <= W; hx++) {
 			for (int hz = 0; hz <= 8; hz++) {
 				set(X + hx, -1, Z + hz, rand.nextInt(3) == 0 ? Blocks.COBBLESTONE : Blocks.STONE_BRICKS);
-				boolean edge = hx == 0 || hx == 8 || hz == 0 || hz == 8;
+				boolean edge = hx == 0 || hx == W || hz == 0 || hz == 8;
 				if (!edge) continue;
-				int along = (hx == 0 || hx == 8) ? hz : hx;   // position along that wall
-				boolean pillar = along == 0 || along == 2 || along == 6 || along == 8;
-				boolean window = along == 1 || along == 7;
+				boolean endWall = hx == 0 || hx == W;
+				int along = endWall ? hz : hx;
+				boolean pillar = endWall ? (hz == 0 || hz == 2 || hz == 6 || hz == 8) : (hx % 3 == 0 || hx == W);
+				boolean window = endWall ? (hz == 1 || hz == 7) : (hx % 3 == 1);
 				for (int y = 0; y <= 4; y++) {
-					BlockState b;
-					if (pillar) b = log;
-					else if (y == 0) b = Blocks.STONE_BRICKS.defaultBlockState();
-					else if (window && (y == 1 || y == 2)) b = glass;
-					else b = planks;
-					set(X + hx, y, Z + hz, b);
+					BlockState bs;
+					if (pillar) bs = log;
+					else if (y == 0) bs = Blocks.STONE_BRICKS.defaultBlockState();
+					else if (window && (y == 1 || y == 2)) bs = glass;
+					else bs = planks;
+					set(X + hx, y, Z + hz, bs);
 				}
 			}
 		}
 		// a door in the middle of every wall, so the roads run straight through
 		for (int y = 0; y <= 1; y++) {
 			DoubleBlockHalf h = y == 0 ? DoubleBlockHalf.LOWER : DoubleBlockHalf.UPPER;
-			set(X + 4, y, Z, door(Direction.NORTH, h));
-			set(X + 4, y, Z + 8, door(Direction.SOUTH, h));
+			set(X + C, y, Z, door(Direction.NORTH, h));
+			set(X + C, y, Z + 8, door(Direction.SOUTH, h));
 			set(X, y, Z + 4, door(Direction.WEST, h));
-			set(X + 8, y, Z + 4, door(Direction.EAST, h));
+			set(X + W, y, Z + 4, door(Direction.EAST, h));
 		}
 		// roof: ridge along x
 		BlockState stairS = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH);
 		BlockState stairN = Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH);
 		for (int k = 0; k <= 4; k++) {
-			for (int hx = -1; hx <= 9; hx++) {
+			for (int hx = -1; hx <= W + 1; hx++) {
 				set(X + hx, 4 + k, Z - 1 + k, stairS);
 				set(X + hx, 4 + k, Z + 9 - k, stairN);
 			}
 		}
-		for (int hx = -1; hx <= 9; hx++) {
-			if (hx == 4) continue; // the smoke hole above the hearth
+		for (int hx = -1; hx <= W + 1; hx++) {
+			if (hx == C || hx == C - 6 || hx == C + 6) continue; // smoke holes above the hearths
 			set(X + hx, 9, Z + 4, Blocks.SPRUCE_PLANKS);
 		}
-		for (int gx : new int[]{0, 8}) {
+		for (int gx : new int[]{0, W}) {
 			for (int hz = 0; hz <= 8; hz++) set(X + gx, 4, Z + hz, planks);
 			for (int hz = 1; hz <= 7; hz++) set(X + gx, 5, Z + hz, planks);
 			for (int hz = 2; hz <= 6; hz++) set(X + gx, 6, Z + hz, planks);
@@ -321,43 +322,62 @@ public class HamletPiece extends ScatteredFeaturePiece {
 			set(X + gx, 8, Z + 4, planks);
 		}
 		// central hearth (a real, lit campfire - the cooks use it)
-		set(X + 4, 0, Z + 4, Blocks.CAMPFIRE.defaultBlockState()
+		set(X + C, 0, Z + 4, Blocks.CAMPFIRE.defaultBlockState()
 				.setValue(CampfireBlock.LIT, true).setValue(CampfireBlock.FACING, Direction.NORTH));
-		for (int[] c : new int[][]{{3, 4}, {5, 4}, {4, 3}, {4, 5}}) set(X + c[0], -1, Z + c[1], Blocks.POLISHED_ANDESITE);
-		// kitchen along the north wall
-		set(X + 1, 0, Z + 1, Blocks.SMOKER.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
-		set(X + 2, 0, Z + 1, Blocks.FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
-		set(X + 6, 0, Z + 1, Blocks.CRAFTING_TABLE);
-		set(X + 7, 0, Z + 1, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH));
-		BlockPos chest = at(X + 7, 0, Z + 1);
-		if (clip.isInside(chest)) RandomizableContainer.setBlockEntityLootTable(level, rand, chest, LARDER_LOOT);
-		set(X + 7, 0, Z + 2, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
-		set(X + 1, 0, Z + 2, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
-		set(X + 1, 1, Z + 1, Blocks.LANTERN);
-		// feasting tables, with benches and candles
-		BlockState bench = Blocks.SPRUCE_STAIRS.defaultBlockState();
-		for (int hx : new int[]{2, 3, 5, 6}) {
-			set(X + hx, 0, Z + 6, Blocks.DARK_OAK_PLANKS);
-			set(X + hx, 0, Z + 7, bench.setValue(StairBlock.FACING, Direction.SOUTH));
-			set(X + hx, 0, Z + 5, bench.setValue(StairBlock.FACING, Direction.NORTH));
+		for (int[] c : new int[][]{{C - 1, 4}, {C + 1, 4}, {C, 3}, {C, 5}}) set(X + c[0], -1, Z + c[1], Blocks.POLISHED_ANDESITE);
+		// two smaller cosy fires either side, in the dining areas
+		for (int dx : new int[]{-6, 6}) {
+			set(X + C + dx, 0, Z + 4, Blocks.CAMPFIRE.defaultBlockState()
+					.setValue(CampfireBlock.LIT, true).setValue(CampfireBlock.FACING, Direction.NORTH));
+			set(X + C + dx, -1, Z + 4, Blocks.POLISHED_ANDESITE);
 		}
+		// kitchen along the north wall (the larder chest stays where it always was)
+		set(X + C - 2, 0, Z + 1, Blocks.SMOKER.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
+		set(X + C - 1, 0, Z + 1, Blocks.FURNACE.defaultBlockState().setValue(AbstractFurnaceBlock.FACING, Direction.SOUTH));
+		set(X + C + 2, 0, Z + 1, Blocks.CRAFTING_TABLE);
+		set(X + C + 3, 0, Z + 1, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH));
+		BlockPos chest = at(X + C + 3, 0, Z + 1);
+		if (clip.isInside(chest)) RandomizableContainer.setBlockEntityLootTable(level, rand, chest, LARDER_LOOT);
+		set(X + C + 3, 0, Z + 2, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+		set(X + C - 2, 0, Z + 2, Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL, 3));
+		set(X + C - 2, 1, Z + 1, Blocks.LANTERN);
+		// long feasting tables with benches on both sides: four tables in the south, two in the north corners
+		BlockState bench = Blocks.SPRUCE_STAIRS.defaultBlockState();
 		BlockState candle = Blocks.RED_CANDLE.defaultBlockState().setValue(CandleBlock.LIT, true).setValue(CandleBlock.CANDLES, 2);
-		set(X + 3, 1, Z + 6, candle);
-		set(X + 5, 1, Z + 6, candle);
-		set(X + 2, 1, Z + 6, Blocks.POTTED_RED_TULIP);
-		set(X + 6, 1, Z + 6, Blocks.POTTED_CORNFLOWER);
-		// red runner down the middle
-		for (int hz = 2; hz <= 7; hz++) if (hz != 4) set(X + 4, 0, Z + hz, Blocks.RED_CARPET);
+		int[][] tables = {{2, 6, 5}, {7, 6, 2}, {10, 6, 5}, {15, 6, 3}};  // {first hx, hz, length}
+		for (int[] t : tables) {
+			for (int i = 0; i < t[2]; i++) {
+				int hx = t[0] + i;
+				set(X + hx, 0, Z + t[1], Blocks.DARK_OAK_PLANKS);
+				set(X + hx, 0, Z + t[1] + 1, bench.setValue(StairBlock.FACING, Direction.SOUTH));
+				set(X + hx, 0, Z + t[1] - 1, bench.setValue(StairBlock.FACING, Direction.NORTH));
+				if (i == 1) set(X + hx, 1, Z + t[1], candle);
+			}
+		}
+		for (int[] t : new int[][]{{2, 2, 4}, {14, 2, 3}}) { // north corner tables
+			for (int i = 0; i < t[2]; i++) {
+				set(X + t[0] + i, 0, Z + t[1], Blocks.DARK_OAK_PLANKS);
+				set(X + t[0] + i, 0, Z + t[1] + 1, bench.setValue(StairBlock.FACING, Direction.NORTH));
+				if (i == 1) set(X + t[0] + i, 1, Z + t[1], candle);
+			}
+		}
+		set(X + 4, 1, Z + 6, Blocks.POTTED_RED_TULIP);
+		set(X + 12, 1, Z + 6, Blocks.POTTED_CORNFLOWER);
+		// red runner down the middle and along the hearth line
+		for (int hz = 2; hz <= 7; hz++) if (hz != 4 && hz != 6) set(X + C, 0, Z + hz, Blocks.RED_CARPET);
+		for (int hx = 1; hx < W; hx++) {
+			if (hx == C || hx == C - 6 || hx == C + 6) continue;
+			set(X + hx, 0, Z + 4, Blocks.RED_CARPET);
+		}
 		// banners and lanterns
 		for (int hz : new int[]{2, 6}) {
 			set(X + 1, 2, Z + hz, Blocks.RED_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.EAST));
-			set(X + 7, 2, Z + hz, Blocks.RED_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.WEST));
+			set(X + W - 1, 2, Z + hz, Blocks.RED_WALL_BANNER.defaultBlockState().setValue(WallBannerBlock.FACING, Direction.WEST));
 		}
 		BlockState hang = Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true);
-		set(X + 2, 8, Z + 4, hang);
-		set(X + 6, 8, Z + 4, hang);
+		for (int hx : new int[]{5, 7, 11, 13}) set(X + hx, 8, Z + 4, hang);
 		// outside: a lantern post by each of the doors
-		for (int[] c : new int[][]{{3, -1}, {5, 9}, {-1, 5}, {9, 3}}) {
+		for (int[] c : new int[][]{{C - 1, -1}, {C + 1, 9}, {-1, 5}, {W + 1, 3}}) {
 			set(X + c[0], 0, Z + c[1], Blocks.OAK_FENCE);
 			set(X + c[0], 1, Z + c[1], Blocks.OAK_FENCE);
 			set(X + c[0], 2, Z + c[1], Blocks.LANTERN);
@@ -934,18 +954,16 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	private void decorations() {
 		// the civic centre
-		well(8, 12);
-		stall(6, 17, Blocks.YELLOW_WOOL, Blocks.WHITE_WOOL);
+		well(3, 12);
+		stall(2, 17, Blocks.YELLOW_WOOL, Blocks.WHITE_WOOL);
 		flowerBed(9, 3, 11, 8);
 		flowerBed(9, 20, 11, 21);
-		flowerBed(1, 10, 4, 13);
+		flowerBed(1, 5, 4, 9);
 		flowerBed(20, 3, 28, 8);          // the village green where the old little farm used to be
 		flowerBed(24, 29, 31, 30);
-		for (int[] t : new int[][]{{8, 9}, {22, 10}, {8, 19}, {20, 29}, {25, 5}, {27, 9}, {3, 4}, {3, 26}}) {
+		for (int[] t : new int[][]{{4, 8}, {27, 10}, {4, 22}, {20, 29}, {25, 5}, {27, 9}, {3, 4}, {3, 26}}) {
 			tree(t[0], t[1]);
 		}
-		set(10, 0, 14, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
-		set(21, 0, 19, Blocks.SPRUCE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH));
 		// market stalls along the main street
 		stall(47, 17, Blocks.RED_WOOL, Blocks.WHITE_WOOL);
 		stall(64, 11, Blocks.BLUE_WOOL, Blocks.WHITE_WOOL);
@@ -992,7 +1010,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 
 	/** A few lamp posts along the long east-west road. */
 	private void lamps() {
-		for (int x : new int[]{9, 21, 33, 45, 57, 69, 81, 93}) {
+		for (int x : new int[]{3, 29, 33, 45, 57, 69, 81, 93}) {
 			set(x, 0, 14, Blocks.OAK_FENCE);
 			set(x, 1, 14, Blocks.OAK_FENCE);
 			set(x, 2, 14, Blocks.LANTERN);
@@ -1382,6 +1400,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
 		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
 		e.assignKid(pos, female);
+		e.setHall(at(15, 0, 15));
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}
@@ -1395,6 +1414,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		e.assignJob(Job.MINER, pos, female);
 		e.setMine(at(25, 0, 31), at(25, 0, 39), at(25, -14, 53), at(25, -14, 60),
 				at(34, -14, 54), at(34, -28, 68), at(25, -28, 60));
+		e.setHall(at(15, 0, 15));
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}
@@ -1409,6 +1429,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		if (child) e.assignKid(pos, female);
 		else e.assignJob(Job.NOBLE, pos, female);
 		e.setSkin(skin);
+		e.setHall(at(15, 0, 15));
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}
@@ -1420,6 +1441,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
 		e.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.STRUCTURE, null);
 		e.assignJob(job, pos, female);
+		e.setHall(at(15, 0, 15));
 		e.setPersistenceRequired();
 		level.addFreshEntityWithPassengers(e);
 	}

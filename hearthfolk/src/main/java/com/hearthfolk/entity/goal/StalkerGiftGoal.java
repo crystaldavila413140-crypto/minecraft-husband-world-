@@ -125,8 +125,7 @@ public class StalkerGiftGoal extends Goal {
 		}
 		String name = gift.getHoverName().getString();
 		ItemStack left = gift.copy();
-		if (!target.getInventory().add(left)) target.drop(left, false);
-		mob.swing(InteractionHand.MAIN_HAND);
+		mob.tossTo(target, left);
 		mob.hearts(3);
 		mob.level().playSound(null, target.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.NEUTRAL, 0.5f, 1.3f);
 		String intro = mode == 1 ? " noticed you looked worn out and brought you " : mode == 2 ? " stood watch all night. Good morning: " : " left you a gift: ";

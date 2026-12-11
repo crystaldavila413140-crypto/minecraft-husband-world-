@@ -39,7 +39,7 @@ public class NeighborGiftGoal extends Goal {
 
 	@Override
 	public boolean canUse() {
-		if (!mob.canWork()) return false;
+		if (!mob.canMingle()) return false;
 		if (cooldown > 0) {
 			cooldown--;
 			return false;
@@ -56,17 +56,25 @@ public class NeighborGiftGoal extends Goal {
 
 	@Override
 	public boolean canContinueToUse() {
-		return friend != null && friend.isAlive() && timer < 400 && mob.canWork();
+		return friend != null && friend.isAlive() && timer < 400 && mob.canMingle();
 	}
 
 	@Override
 	public void start() {
 		timer = 0;
+		prepared = chooseGift();
+		mob.holdItem(prepared.copy());
 		mob.getNavigation().moveTo(friend, 1.0);
 	}
 
 	@Override
 	public void stop() {
+		if (!prepared.isEmpty()) {
+			ItemStack rest = mob.getInventory().addItem(prepared);
+			if (!rest.isEmpty()) mob.spawnAtLocation(rest);
+			prepared = ItemStack.EMPTY;
+		}
+		mob.restoreGear();
 		friend = null;
 		mob.getNavigation().stop();
 		cooldown = 1200 + mob.getRandom().nextInt(1800);
@@ -86,7 +94,9 @@ public class NeighborGiftGoal extends Goal {
 		}
 	}
 
-	private void giveGift() {
+	private ItemStack prepared = ItemStack.EMPTY;
+
+	private ItemStack chooseGift() {
 		ItemStack gift = ItemStack.EMPTY;
 		var inv = mob.getInventory();
 		boolean careful = mob.getRandom().nextInt(10) < 7; // 3 in 10 gifts are picked without thinking
@@ -102,6 +112,12 @@ public class NeighborGiftGoal extends Goal {
 		if (gift.isEmpty()) {
 			gift = new ItemStack(FLOWERS[mob.getRandom().nextInt(FLOWERS.length)]);
 		}
+		return gift;
+	}
+
+	private void giveGift() {
+		ItemStack gift = prepared.isEmpty() ? chooseGift() : prepared;
+		prepared = ItemStack.EMPTY;
 		String giver = mob.getName().getString();
 		String taker = friend.getName().getString();
 		String item = gift.getHoverName().getString();
@@ -120,8 +136,9 @@ public class NeighborGiftGoal extends Goal {
 					.withStyle(ChatFormatting.RED);
 		} else {
 			boolean loved = friend.likesItem(gift);
-			ItemStack rest = friend.getInventory().addItem(gift);
+			ItemStack rest = friend.getInventory().addItem(gift.copy());
 			if (!rest.isEmpty()) friend.spawnAtLocation(rest);
+			friend.showHeld(gift.copy(), 50);
 			int plus = loved ? 3 : 1;
 			friend.addFeeling(mob.getUUID(), plus);
 			mob.addFeeling(friend.getUUID(), plus);
