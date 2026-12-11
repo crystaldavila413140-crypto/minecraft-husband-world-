@@ -25,7 +25,7 @@ public class ButterflyEntity extends Bat {
 	}
 
 	@Override
-	protected SoundEvent getAmbientSound() {
+	public SoundEvent getAmbientSound() {
 		return null;
 	}
 

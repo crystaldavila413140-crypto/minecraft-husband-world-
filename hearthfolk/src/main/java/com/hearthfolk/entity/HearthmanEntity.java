@@ -2508,10 +2508,6 @@ public class HearthmanEntity extends PathfinderMob {
 		return stalkerAngry;
 	}
 
-	public int getStalkerMood() {
-		return stalkerMood;
-	}
-
 	public Player stalkerPlayer() {
 		return stalkerOwner == null ? null : level().getPlayerByUUID(stalkerOwner);
 	}

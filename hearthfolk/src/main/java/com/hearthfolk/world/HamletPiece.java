@@ -723,7 +723,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		for (int[] b : boats) {
 			BlockPos bp = at(b[0], -1, b[1]);
 			if (!clip.isInside(bp)) continue;
-			net.minecraft.world.entity.Entity boat = EntityType.OAK_BOAT.create(level.getLevel());
+			net.minecraft.world.entity.Entity boat = EntityType.BOAT.create(level.getLevel());
 			if (boat == null) continue;
 			boat.moveTo(bp.getX() + 0.5, bp.getY() + 0.4, bp.getZ() + 0.5, rand.nextFloat() * 360f, 0f);
 			level.addFreshEntity(boat);
