@@ -5,6 +5,8 @@ import com.hearthfolk.registry.ModEntities;
 import com.hearthfolk.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -80,6 +82,8 @@ public class HearthmanEntity extends PathfinderMob {
 	private static final EntityDataAccessor<Integer> DATA_FUN =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> DATA_LOVE =
+			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Integer> DATA_EMOTION =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Boolean> DATA_INFANT =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.BOOLEAN);
@@ -194,6 +198,7 @@ public class HearthmanEntity extends PathfinderMob {
 		builder.define(DATA_HYGIENE, 100);
 		builder.define(DATA_FUN, 70);
 		builder.define(DATA_LOVE, 0);
+		builder.define(DATA_EMOTION, 0);
 		builder.define(DATA_INFANT, false);
 		builder.define(DATA_TRAIT, -1);
 		builder.define(DATA_SAY, "");
@@ -750,6 +755,10 @@ public class HearthmanEntity extends PathfinderMob {
 	public Component getDisplayName() {
 		Component base = super.getDisplayName();
 		if (isStalker()) return base;
+		if (!isKid()) {
+			Emotion em = Emotion.byIndex(entityData.get(DATA_EMOTION));
+			base = Component.empty().append(base).append(Component.literal(" (" + em.label + ")").withStyle(em.colour));
+		}
 		String say = getSay();
 		if (!say.isEmpty()) {
 			return Component.empty().append(base).append(Component.literal("  "))
@@ -1330,7 +1339,10 @@ public class HearthmanEntity extends PathfinderMob {
 		}
 		if (tickCount % 300 == 0 && !isSleeping() && getFun() > 0) addFun(-1);
 		if (getFun() < 25 && tickCount % 1200 == 0 && !isSleeping()) speak("I'm so bored...");
-		if (tickCount % 400 == 0 && canCourt()) {
+		if (tickCount % 40 == 0) emotionTick();
+		if (tickCount % 100 == 0) ambitionCheck();
+		jobTick();
+		if (tickCount % (secret() == SecretDrive.ROMANTIC ? 200 : 400) == 0 && canCourt()) {
 			HearthmanEntity cur = null;
 			if (crush != null) {
 				for (HearthmanEntity e : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(48.0), e -> e.getUUID().equals(crush))) cur = e;
@@ -1431,6 +1443,7 @@ public class HearthmanEntity extends PathfinderMob {
 		Job j = getJob();
 		if (j == Job.KNIGHT || j == Job.MINER) return false;
 		if (!level().isDay() || level().isThundering()) return false;
+		if (j == Job.UNEMPLOYED) return true;
 		long t = level().getDayTime() % 24000L;
 		return t >= 8500L && t < 11000L;
 	}
@@ -1769,6 +1782,419 @@ public class HearthmanEntity extends PathfinderMob {
 		return family != null && family.equals(kid.family);
 	}
 
+	// ------------------------------------------------------------------ inner life (v51): skills, ambitions, secrets, moods, job changes
+
+	private int[] skillXp = new int[Job.values().length];
+	private long lastSkillGain;
+	private int ambIdx = -1;
+	private int ambDone;
+	private long ambPause;
+	private int chatCount;
+	private int hobbyCount;
+	private int secretIdx = -1;
+	private boolean secretKnown;
+	private int unrest;
+	private long lastUnrestDay = -1;
+	private int joblessDays;
+	private int formerJob = -1;
+	private long inspiredUntil;
+	private long nextThought = 1500;
+
+	private static final int[] SKILL_STEPS = {0, 40, 150, 350, 700};
+	private static final String[] SKILL_NAMES = {"Novice", "Apprentice", "Skilled", "Expert", "Master"};
+
+	public boolean hasSkills() {
+		return switch (getJob()) {
+			case WOODCUTTER, FARMER, HUNTER, COOK, BLACKSMITH, FISHERMAN, LODGEKEEPER, HEALER, MINER, SORTER -> true;
+			default -> false;
+		};
+	}
+
+	public int skillLevel() {
+		if (!hasSkills()) return 0;
+		int xp = skillXp[getJob().ordinal()];
+		int lvl = 0;
+		for (int i = 0; i < SKILL_STEPS.length; i++) if (xp >= SKILL_STEPS[i]) lvl = i;
+		return lvl;
+	}
+
+	public String skillTitle() {
+		return hasSkills() ? SKILL_NAMES[skillLevel()] : "";
+	}
+
+	/** Experienced workers sometimes get a little extra out of what they make. */
+	public boolean skillBonus() {
+		return random.nextInt(100) < skillLevel() * 10;
+	}
+
+	@Override
+	public void swing(InteractionHand hand, boolean updateSelf) {
+		super.swing(hand, updateSelf);
+		if (!level().isClientSide && hasSkills() && canWork() && tickCount - lastSkillGain >= 40) {
+			lastSkillGain = tickCount;
+			gainSkill(1);
+		}
+	}
+
+	private void gainSkill(int n) {
+		int before = skillLevel();
+		skillXp[getJob().ordinal()] += n;
+		if (skillLevel() > before) {
+			speak("I'm getting really good at this!");
+			hearts(6);
+			addFun(10);
+			sparks(ParticleTypes.HAPPY_VILLAGER, 8);
+			inspiredUntil = level().getGameTime() + 2400;
+			remember("Became a " + skillTitle() + " " + getJob().title.toLowerCase());
+		}
+	}
+
+	// --- ambitions
+
+	public Ambition ambition() {
+		if (ambIdx < 0) ambIdx = Math.floorMod(getUUID().hashCode() >> 4, Ambition.values().length);
+		Ambition a = Ambition.byIndex(ambIdx);
+		if (a == Ambition.MASTER && !hasSkills()) return Ambition.SOCIALITE;
+		return a;
+	}
+
+	public void noteChat() {
+		chatCount++;
+	}
+
+	public void noteHobby() {
+		hobbyCount++;
+	}
+
+	private int bestFriends() {
+		int n = 0;
+		for (int v : feelings.values()) if (v >= 8) n++;
+		return n;
+	}
+
+	public int ambitionProgress() {
+		return switch (ambition()) {
+			case MASTER -> Math.min(100, skillLevel() * 25);
+			case FAMILY -> Math.min(100, kidsBorn * 50);
+			case FRIENDS -> Math.min(100, bestFriends() * 34);
+			case SOCIALITE -> Math.min(100, chatCount * 4);
+			case HOBBYIST -> Math.min(100, hobbyCount * 100 / 15);
+			case SWEETHEART -> (spouse != null || mate != null) ? 100 : Math.min(60, getLove() / 2);
+		};
+	}
+
+	private void ambitionCheck() {
+		if (level().getGameTime() < ambPause || ambitionProgress() < 100) return;
+		Ambition done = ambition();
+		ambDone++;
+		ambPause = level().getGameTime() + 6000;
+		chatCount = 0;
+		hobbyCount = 0;
+		speak("I did it! " + done.title + "!");
+		hearts(12);
+		addFun(60);
+		sparks(ParticleTypes.HAPPY_VILLAGER, 20);
+		sparks(ParticleTypes.NOTE, 6);
+		inspiredUntil = level().getGameTime() + 4800;
+		remember("Achieved a life goal: " + done.title);
+		for (Player p : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(24.0))) {
+			p.sendSystemMessage(Component.literal(displayName() + " achieved a life goal: " + done.title + "! \u2605").withStyle(ChatFormatting.GOLD));
+		}
+		shareNews(displayName() + " achieved a life goal: " + done.title, 30.0);
+		int old = ambIdx;
+		int n = Ambition.values().length;
+		for (int i = 1; i <= n; i++) {
+			ambIdx = Math.floorMod(old + i, n);
+			if (ambition() == Ambition.byIndex(ambIdx) && ambitionProgress() < 100) break;
+		}
+	}
+
+	// --- secret drives
+
+	public SecretDrive secret() {
+		if (secretIdx < 0) secretIdx = Math.floorMod(getUUID().hashCode() >> 9, SecretDrive.values().length);
+		return SecretDrive.byIndex(secretIdx);
+	}
+
+	public boolean isSecretKnown() {
+		return secretKnown;
+	}
+
+	public void revealSecret() {
+		secretKnown = true;
+		remember("Confided a secret: " + secret().title.toLowerCase());
+	}
+
+	private String secretHint() {
+		return switch (secret()) {
+			case WANDERLUST -> "I wonder what lies beyond the hills...";
+			case ARTIST -> "Roses are red... no, that's not right...";
+			case ROMANTIC -> "Is that a sparkle in their eye?";
+			case GOSSIP -> "If only I knew what they were whispering about.";
+			case KIND -> "I hope everyone has eaten today.";
+		};
+	}
+
+	// --- moods and thoughts
+
+	public Emotion getEmotion() {
+		return Emotion.byIndex(entityData.get(DATA_EMOTION));
+	}
+
+	private Emotion computeEmotion() {
+		long now = level().getGameTime();
+		if (jealousOf != null && now < jealousUntil) return Emotion.JEALOUS;
+		if (scandalUntil >= 0 && today() < scandalUntil) return Emotion.ANGRY;
+		if (unrest >= 2) return Emotion.RESTLESS;
+		if (getLove() >= 50 && canCourt()) return Emotion.FLIRTY;
+		if (getHunger() < 30) return Emotion.HUNGRY;
+		if (getHygiene() < 25) return Emotion.GRUBBY;
+		if (getFun() < 25) return Emotion.BORED;
+		if (now < inspiredUntil) return Emotion.INSPIRED;
+		int m = moodScore();
+		if (m <= -2) return Emotion.SAD;
+		if (m >= 2) return Emotion.HAPPY;
+		return Emotion.CONTENT;
+	}
+
+	private void emotionTick() {
+		if (isKid() || isStalker() || isCaptive()) return;
+		Emotion e = computeEmotion();
+		if (e.ordinal() != entityData.get(DATA_EMOTION)) entityData.set(DATA_EMOTION, e.ordinal());
+		if (tickCount % 160 == 0 && !isSleeping() && level() instanceof ServerLevel sl) {
+			switch (e) {
+				case ANGRY, JEALOUS -> sparks(ParticleTypes.ANGRY_VILLAGER, 1);
+				case FLIRTY -> sparks(ParticleTypes.HEART, 1);
+				case HAPPY, INSPIRED -> sparks(ParticleTypes.HAPPY_VILLAGER, 2);
+				case SAD -> sl.sendParticles(ParticleTypes.FALLING_WATER, getX(), getEyeY(), getZ(), 3, 0.15, 0.05, 0.15, 0.0);
+				case RESTLESS -> sparks(ParticleTypes.SMOKE, 2);
+				default -> { }
+			}
+		}
+		if (tickCount >= nextThought) {
+			nextThought = tickCount + 1800 + random.nextInt(1800);
+			if (!isSleeping() && getSay().isEmpty() && level().getNearestPlayer(this, 18.0) != null) {
+				String t;
+				int roll = random.nextInt(100);
+				if (roll < 20 && ambitionProgress() < 100) t = "Someday I'd like to " + ambition().text + ".";
+				else if (roll < 35 && !secretKnown) t = secretHint();
+				else t = e.thoughts[random.nextInt(e.thoughts.length)];
+				speak("(" + t + ")");
+			}
+		}
+	}
+
+	// --- relationships
+
+	public String relationTo(HearthmanEntity o) {
+		UUID id = o.getUUID();
+		if (id.equals(mate)) return "Sweetheart";
+		if (id.equals(parentId) || getUUID().equals(o.parentId) || (family != null && family.equals(o.family))) return "Family";
+		if (id.equals(crush)) return "Crush";
+		int f = getFeeling(id);
+		if (f >= 8) return "Best friend";
+		if (f >= 4) return "Friend";
+		if (f <= -8) return "Enemy";
+		if (f <= -4) return "Rival";
+		if (f >= 1) return "Acquaintance";
+		return "Stranger";
+	}
+
+	private void lifeCard(Player player) {
+		if (isKid() || isStalker()) return;
+		Emotion em = getEmotion();
+		player.sendSystemMessage(Component.literal("Feeling: " + em.label).withStyle(em.colour));
+		if (hasSkills()) {
+			player.sendSystemMessage(Component.literal("Skill: " + skillTitle() + " " + getJob().title.toLowerCase()
+					+ " (" + skillXp[getJob().ordinal()] + " xp)").withStyle(ChatFormatting.AQUA));
+		}
+		Ambition a = ambition();
+		player.sendSystemMessage(Component.literal("Life goal: " + a.title + " (" + ambitionProgress() + "%)"
+				+ (ambDone > 0 ? "   Goals achieved: " + ambDone : "")).withStyle(ChatFormatting.GOLD));
+		player.sendSystemMessage(Component.literal("Secret: " + (secretKnown ? secret().title : "??? (win their trust with a deep talk)"))
+				.withStyle(ChatFormatting.DARK_PURPLE));
+		java.util.List<HearthmanEntity> others = new java.util.ArrayList<>(level().getEntitiesOfClass(HearthmanEntity.class,
+				getBoundingBox().inflate(64.0, 16.0, 64.0), e -> e != this && e.isAlive() && !e.isStalker() && !e.isCaptive()
+						&& (feelings.containsKey(e.getUUID()) || !relationTo(e).equals("Stranger"))));
+		others.sort((x, y) -> Integer.compare(Math.abs(getFeeling(y.getUUID())), Math.abs(getFeeling(x.getUUID()))));
+		int shown = 0;
+		for (HearthmanEntity o : others) {
+			String rel = relationTo(o);
+			if (rel.equals("Stranger") || rel.equals("Acquaintance")) continue;
+			ChatFormatting col = rel.equals("Rival") || rel.equals("Enemy") ? ChatFormatting.RED : rel.equals("Sweetheart") || rel.equals("Crush") ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN;
+			player.sendSystemMessage(Component.literal(rel + ": " + o.displayName()).withStyle(col));
+			if (++shown >= 5) break;
+		}
+	}
+
+	/** The short extra line in the talk box: how they feel and what they are working towards. */
+	public String talkLine() {
+		if (isKid() || isStalker()) return "";
+		return getEmotion().label + " \u00b7 Goal: " + ambition().title;
+	}
+
+	// --- changing jobs
+
+	private static boolean in(Job j, Job... list) {
+		for (Job x : list) if (x == j) return true;
+		return false;
+	}
+
+	private boolean traitClashes(Job j) {
+		return switch (getTrait()) {
+			case SHY -> in(j, Job.HEALER, Job.LODGEKEEPER);
+			case ADVENTUROUS -> in(j, Job.FARMER, Job.COOK, Job.BLACKSMITH, Job.LODGEKEEPER);
+			case HOMEBODY -> in(j, Job.HUNTER, Job.FISHERMAN, Job.WOODCUTTER);
+			case GRUMPY -> in(j, Job.HEALER, Job.LODGEKEEPER);
+			case ROMANTIC -> in(j, Job.BLACKSMITH, Job.WOODCUTTER);
+			case CHEERFUL -> false;
+		};
+	}
+
+	private boolean hobbyClashes(Job j) {
+		return switch (getHobby()) {
+			case READING -> j == Job.HUNTER;
+			case GARDENING -> j == Job.WOODCUTTER;
+			case BIRDWATCHING -> j == Job.HUNTER;
+			case SINGING -> j == Job.BLACKSMITH;
+			default -> false;
+		};
+	}
+
+	private boolean hobbyMatches(Job j) {
+		return switch (getHobby()) {
+			case WHITTLING -> j == Job.WOODCUTTER;
+			case GARDENING -> j == Job.FARMER;
+			case FISHING -> j == Job.FISHERMAN;
+			case KNITTING -> j == Job.LODGEKEEPER;
+			case READING -> j == Job.HEALER;
+			default -> false;
+		};
+	}
+
+	/** How badly a job suits this person's nature: 2 or more means they will grow unhappy in it. */
+	private int clash(Job j) {
+		int s = 0;
+		if (traitClashes(j)) s += 2;
+		if (hobbyClashes(j)) s += 1;
+		if (hobbyMatches(j)) s -= 1;
+		if (j == getJob() && secret() == SecretDrive.WANDERLUST) s += 1;
+		return Math.max(0, s);
+	}
+
+	private String clashReason(Job j) {
+		if (traitClashes(j)) return "a " + getTrait().title.toLowerCase() + " person doesn't suit " + j.title.toLowerCase() + " work";
+		if (hobbyClashes(j)) return "it keeps them from their love of " + getHobby().title.toLowerCase();
+		return "it was never really for them";
+	}
+
+	private boolean canQuit(Job j) {
+		return in(j, Job.WOODCUTTER, Job.FARMER, Job.HUNTER, Job.COOK, Job.BLACKSMITH, Job.FISHERMAN, Job.LODGEKEEPER, Job.HEALER);
+	}
+
+	private boolean workplaceExists(Job j) {
+		if (!(level() instanceof ServerLevel)) return false;
+		BlockPos h = getHome();
+		if (j == Job.HUNTER) return level().getEntitiesOfClass(net.minecraft.world.entity.animal.Pig.class, getBoundingBox().inflate(24.0), p -> !p.isBaby()).size() >= 3;
+		if (j == Job.FARMER && getRegion() == 3) {
+			return !level().getEntitiesOfClass(net.minecraft.world.entity.animal.MushroomCow.class, getBoundingBox().inflate(30.0)).isEmpty();
+		}
+		boolean logs = false, farm = false, fire = false, chest = false;
+		for (BlockPos p : BlockPos.betweenClosed(h.offset(-20, -4, -20), h.offset(20, 5, 20))) {
+			if (!level().isLoaded(p)) continue;
+			BlockState b = level().getBlockState(p);
+			if (b.is(net.minecraft.tags.BlockTags.LOGS)) logs = true;
+			else if (b.is(Blocks.FARMLAND)) farm = true;
+			else if (b.getBlock() instanceof net.minecraft.world.level.block.CampfireBlock && b.getValue(net.minecraft.world.level.block.CampfireBlock.LIT)) fire = true;
+			else if (b.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) chest = true;
+		}
+		return switch (j) {
+			case WOODCUTTER -> logs;
+			case FARMER -> farm;
+			case COOK -> fire && chest;
+			case FISHERMAN -> getRegion() == 1;
+			case LODGEKEEPER -> getRegion() == 2 && fire;
+			default -> false;
+		};
+	}
+
+	private java.util.List<Job> openJobs() {
+		java.util.List<Job> pool = new java.util.ArrayList<>();
+		if (getRegion() == 3) {
+			pool.add(Job.FARMER);
+			pool.add(Job.COOK);
+		} else {
+			pool.add(Job.WOODCUTTER);
+			pool.add(Job.FARMER);
+			pool.add(Job.HUNTER);
+			pool.add(Job.COOK);
+			if (getRegion() == 1) pool.add(Job.FISHERMAN);
+			if (getRegion() == 2) pool.add(Job.LODGEKEEPER);
+		}
+		java.util.List<Job> ok = new java.util.ArrayList<>();
+		for (Job j : pool) {
+			if (j != getJob() && clash(j) < 2 && workplaceExists(j)) ok.add(j);
+		}
+		return ok;
+	}
+
+	private void takeJob(Job j, String why) {
+		Job old = getJob();
+		formerJob = old.ordinal();
+		setJob(j);
+		applyJobGear();
+		unrest = 0;
+		joblessDays = 0;
+		inspiredUntil = level().getGameTime() + 3600;
+		speak("A new start: " + j.title.toLowerCase() + "!");
+		hearts(6);
+		sparks(ParticleTypes.HAPPY_VILLAGER, 10);
+		remember(old == Job.UNEMPLOYED ? "Found work as a " + j.title.toLowerCase() : "Switched from " + old.title.toLowerCase() + " to " + j.title.toLowerCase() + ": " + why);
+		shareNews(displayName() + " is now working as a " + j.title.toLowerCase(), 40.0);
+	}
+
+	private void quitJob(String why) {
+		Job old = getJob();
+		formerJob = old.ordinal();
+		setJob(Job.UNEMPLOYED);
+		applyJobGear();
+		unrest = 0;
+		joblessDays = 0;
+		getNavigation().stop();
+		speak("I quit! It just wasn't for me.");
+		remember("Quit work as a " + old.title.toLowerCase() + ": " + why);
+		shareNews(displayName() + " quit their job as a " + old.title.toLowerCase() + " (" + why + ")", 40.0);
+		for (Player p : level().getEntitiesOfClass(Player.class, getBoundingBox().inflate(32.0))) {
+			p.sendSystemMessage(Component.literal(displayName() + " quit their job as a " + old.title.toLowerCase() + " because " + why + ".")
+					.withStyle(ChatFormatting.GRAY));
+		}
+	}
+
+	private void jobTick() {
+		if (isKid() || isStalker() || isCaptive() || spouse != null || isNoble() || level().isClientSide) return;
+		long day = today();
+		if (day == lastUnrestDay) return;
+		lastUnrestDay = day;
+		Job j = getJob();
+		if (j == Job.UNEMPLOYED) {
+			joblessDays++;
+			if (joblessDays >= 3 && random.nextInt(100) < 35) {
+				java.util.List<Job> ok = openJobs();
+				if (!ok.isEmpty()) takeJob(ok.get(random.nextInt(ok.size())), "");
+			}
+			return;
+		}
+		if (!canQuit(j)) return;
+		if (clash(j) >= 2) unrest++;
+		else if (unrest > 0) unrest--;
+		if (unrest >= 3 && random.nextInt(100) < 60) {
+			String why = clashReason(j);
+			java.util.List<Job> ok = openJobs();
+			if (!ok.isEmpty()) takeJob(ok.get(random.nextInt(ok.size())), why);
+			else quitJob(why);
+		}
+	}
+
 	// ------------------------------------------------------------------ baby care (cribs, hunger, crying)
 
 	private BlockPos crib;
@@ -1987,6 +2413,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case HEALER -> s.is(ItemTags.FLOWERS) || s.is(Items.SWEET_BERRIES) || s.is(ModItems.MAPLE_SYRUP) || s.is(Items.HONEY_BOTTLE);
 			case PRIEST -> s.is(Items.GOLD_INGOT) || s.is(Items.BREAD) || s.is(Items.CANDLE) || s.is(Items.PUMPKIN_PIE);
 			case SORTER -> s.is(Items.COPPER_INGOT) || s.is(Items.RAW_COPPER) || s.is(Items.HONEY_BOTTLE) || s.is(Items.COOKIE);
+			case UNEMPLOYED -> s.is(ItemTags.FLOWERS) || s.is(Items.COOKIE) || s.is(Items.BREAD) || s.is(Items.PUMPKIN_PIE);
 		};
 	}
 
@@ -2009,6 +2436,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case HEALER -> "flowers, sweet berries, syrup and honey";
 			case PRIEST -> "gold, bread, candles and pumpkin pie";
 			case SORTER -> "copper, honey and cookies";
+			case UNEMPLOYED -> "flowers, cookies, bread and pie";
 		};
 	}
 
@@ -2431,6 +2859,7 @@ public class HearthmanEntity extends PathfinderMob {
 					.withStyle(ChatFormatting.YELLOW));
 		}
 		player.sendSystemMessage(Component.literal("Mood: " + moodText(player)).withStyle(ChatFormatting.YELLOW));
+		lifeCard(player);
 		if (!isStalker() && !isInfant()) {
 			player.sendSystemMessage(Component.literal("Favourite dish: " + favouriteDish().name()
 					+ "   Can't stand: " + dislikedDish().name()).withStyle(ChatFormatting.GREEN));
@@ -3141,6 +3570,17 @@ public class HearthmanEntity extends PathfinderMob {
 		if (crush != null) tag.putUUID("Crush", crush);
 		tag.putBoolean("Infant", isInfant());
 		if (crib != null) tag.putIntArray("Crib", new int[]{crib.getX(), crib.getY(), crib.getZ()});
+		tag.putIntArray("SkillXp", skillXp);
+		tag.putInt("AmbIdx", ambIdx);
+		tag.putInt("AmbDone", ambDone);
+		tag.putInt("ChatN", chatCount);
+		tag.putInt("HobbyN", hobbyCount);
+		tag.putInt("SecretIdx", secretIdx);
+		tag.putBoolean("SecretKnown", secretKnown);
+		tag.putInt("Unrest", unrest);
+		tag.putLong("UnrestDay", lastUnrestDay);
+		tag.putInt("JoblessDays", joblessDays);
+		tag.putInt("FormerJob", formerJob);
 		tag.put("HearthInv", inventory.createTag(registryAccess()));
 		net.minecraft.nbt.ListTag fl = new net.minecraft.nbt.ListTag();
 		for (java.util.Map.Entry<UUID, Integer> e : feelings.entrySet()) {
@@ -3222,6 +3662,20 @@ public class HearthmanEntity extends PathfinderMob {
 			int[] cr = tag.getIntArray("Crib");
 			if (cr.length == 3) crib = new BlockPos(cr[0], cr[1], cr[2]);
 		}
+		if (tag.contains("SkillXp")) {
+			int[] sx = tag.getIntArray("SkillXp");
+			System.arraycopy(sx, 0, skillXp, 0, Math.min(sx.length, skillXp.length));
+		}
+		if (tag.contains("AmbIdx")) ambIdx = tag.getInt("AmbIdx");
+		ambDone = tag.getInt("AmbDone");
+		chatCount = tag.getInt("ChatN");
+		hobbyCount = tag.getInt("HobbyN");
+		if (tag.contains("SecretIdx")) secretIdx = tag.getInt("SecretIdx");
+		secretKnown = tag.getBoolean("SecretKnown");
+		unrest = tag.getInt("Unrest");
+		lastUnrestDay = tag.contains("UnrestDay") ? tag.getLong("UnrestDay") : -1;
+		joblessDays = tag.getInt("JoblessDays");
+		formerJob = tag.contains("FormerJob") ? tag.getInt("FormerJob") : -1;
 		if (tag.contains("Fun")) entityData.set(DATA_FUN, tag.getInt("Fun"));
 		crush = tag.hasUUID("Crush") ? tag.getUUID("Crush") : null;
 		stalkerGrudge = tag.getInt("StalkerGrudge");

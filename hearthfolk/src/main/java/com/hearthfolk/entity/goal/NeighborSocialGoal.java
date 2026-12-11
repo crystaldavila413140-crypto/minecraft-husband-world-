@@ -59,6 +59,7 @@ public class NeighborSocialGoal extends Goal {
 			return false;
 		}
 		cooldown = 250 + mob.getRandom().nextInt(500);
+		if (mob.secret() == com.hearthfolk.entity.SecretDrive.GOSSIP) cooldown = cooldown * 6 / 10;
 		visit = false;
 		other = null;
 		// 1. someone is angry about a rival
@@ -98,7 +99,7 @@ public class NeighborSocialGoal extends Goal {
 		other = near.get(mob.getRandom().nextInt(near.size()));
 		// drawn to a crush, or otherwise to the single neighbour they like best
 		boolean drawn = false;
-		if (mob.canCourt() && mob.getRandom().nextInt(3) != 0) {
+		if (mob.canCourt() && (mob.secret() == com.hearthfolk.entity.SecretDrive.ROMANTIC || mob.getRandom().nextInt(3) != 0)) {
 			int bestF = -1;
 			for (HearthmanEntity c : near) {
 				boolean isCrush = c.getUUID().equals(mob.getCrush());
@@ -116,7 +117,7 @@ public class NeighborSocialGoal extends Goal {
 			// nobles and working folk can't stand each other
 			if (mob.getRandom().nextInt(4) == 0) return false;
 			kind = Kind.SQUABBLE;
-		} else if (other.isHurt() && f > -3 && mob.findFoodSlot() >= 0) {
+		} else if ((other.isHurt() || (mob.secret() == com.hearthfolk.entity.SecretDrive.KIND && other.getHunger() < 40)) && f > -3 && mob.findFoodSlot() >= 0) {
 			kind = Kind.CARE;
 		} else if (f <= -3) {
 			if (mob.getRandom().nextBoolean()) return false; // mostly keep their distance
@@ -221,6 +222,8 @@ public class NeighborSocialGoal extends Goal {
 		String b = other.getName().getString();
 		switch (kind) {
 			case CHAT, FLIRT -> {
+				mob.noteChat();
+				other.noteChat();
 				mob.addFeeling(other.getUUID(), 1);
 				other.addFeeling(mob.getUUID(), 1);
 				mob.addFun(5);

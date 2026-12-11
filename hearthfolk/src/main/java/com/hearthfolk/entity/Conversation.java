@@ -178,7 +178,15 @@ public final class Conversation {
 				HearthNet.open(p, h, h.getName().getString(), worry(h), sub);
 				return;
 			}
-			case D_SUPPORT, D_JOKE, D_ADVICE -> reply = deep(h, p, id);
+			case D_SUPPORT, D_JOKE, D_ADVICE -> {
+				reply = deep(h, p, id);
+				// a heartfelt talk with someone who trusts you can bring out their secret
+				if (!h.isSecretKnown() && !h.isKid() && h.getFeeling(p.getUUID()) >= 5 && id == BEST_DEEP[ti(h)]) {
+					h.revealSecret();
+					reply += "\n\"...There's something I've never told anyone. " + h.secret().confession + "\" (secret learned: "
+							+ h.secret().title.toLowerCase() + ")";
+				}
+			}
 			case ARGUE -> reply = argue(h, p);
 			case HUG -> {
 				h.doCuddle(p, false);
@@ -267,6 +275,7 @@ public final class Conversation {
 			case LODGEKEEPER -> pick(r, "\"A good fire keeps a village together.\"", "\"Warm syrup's the best cure for the cold.\"");
 			case HEALER -> pick(r, "\"A little syrup, a few berries, and a lot of patience. That's all medicine is.\"", "\"Nobody should suffer when a draught will do.\"");
 			case PRIEST -> pick(r, "\"Peace be with you, friend.\"", "\"The bell rings at dusk, as it always has.\"");
+			case UNEMPLOYED -> pick(r, "\"Between jobs at the moment. Plenty of time for a chat!\"", "\"I quit the old trade. Honestly? It feels good.\"");
 			case SORTER -> pick(r, "\"Sixty-four to a stack, and every stack in its place.\"", "\"A tidy chest is a happy chest.\"");
 			case TRAVELER -> pick(r, "\"I've walked these roads more times than I can count.\"", "\"Every village has its own smell. Bread, mostly.\"");
 			default -> "\"Busy, busy.\"";

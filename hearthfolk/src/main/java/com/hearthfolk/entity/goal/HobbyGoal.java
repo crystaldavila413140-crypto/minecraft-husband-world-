@@ -57,6 +57,8 @@ public class HobbyGoal extends Goal {
 		if (doing >= 500) {
 			mob.markHobby();
 			mob.addFun(15);
+			mob.noteHobby();
+			if (mob.secret() == com.hearthfolk.entity.SecretDrive.ARTIST) mob.addFun(15);
 			mob.hearts(3);
 			mob.remember("Spent the afternoon " + mob.getHobby().title.toLowerCase());
 		}

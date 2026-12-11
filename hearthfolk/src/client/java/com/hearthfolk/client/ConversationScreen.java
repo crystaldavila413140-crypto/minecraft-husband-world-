@@ -24,6 +24,7 @@ public class ConversationScreen extends Screen {
 	private String name = "";
 	private String subtitle = "";
 	private int hearts = -1;
+	private String mood = "";
 
 	private ConversationScreen(MenuPayload data) {
 		super(Component.literal("Conversation"));
@@ -36,6 +37,7 @@ public class ConversationScreen extends Screen {
 		name = p[0];
 		subtitle = p.length > 1 ? p[1] : "";
 		hearts = -1;
+		mood = p.length > 3 ? p[3] : "";
 		if (p.length > 2) {
 			try {
 				hearts = Integer.parseInt(p[2]);
@@ -162,6 +164,7 @@ public class ConversationScreen extends Screen {
 			for (int i = hearts; i < 5; i++) off.append('♥');
 			g.drawString(font, Component.literal(on.toString()), tx, panelTop + 31, 0xFFE5566E);
 			g.drawString(font, Component.literal(off.toString()), tx + font.width(on.toString()), panelTop + 31, 0xFF4A4048);
+			if (!mood.isEmpty()) g.drawString(font, Component.literal(mood), tx + font.width("♥♥♥♥♥") + 10, panelTop + 31, 0xFFC8B88A);
 		}
 		int y = panelTop + 48;
 		for (FormattedCharSequence l : lines) {

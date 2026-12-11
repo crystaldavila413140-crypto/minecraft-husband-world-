@@ -32,7 +32,9 @@ public enum Job {
 	/** Keeps the village chapel: gives blessings and prays for peace. Never picked at random, never marries. */
 	PRIEST("priest", "Priest"),
 	/** Copper villagers: carry full stacks between chests and keep the storage sorted. Never picked at random. */
-	SORTER("sorter", "Copper Sorter");
+	SORTER("sorter", "Copper Sorter"),
+	/** Quit (or lost) their job: spends the whole day socialising, until something new comes along. */
+	UNEMPLOYED("unemployed", "Unemployed");
 
 	public final String id;
 	public final String title;

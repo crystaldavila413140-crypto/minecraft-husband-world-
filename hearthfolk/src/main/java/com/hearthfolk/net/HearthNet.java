@@ -40,7 +40,9 @@ public final class HearthNet {
 			String[] lands = {"Maple Hollow", "Maple Coast", "Frostbloom Hollow", "Fairy Glen"};
 			String land = lands[Math.max(0, Math.min(3, h.getRegion()))];
 			int hearts = Math.max(0, Math.min(5, Math.max(0, h.getFeeling(player.getUUID())) / 2));
-			shown = name + "\u0001" + h.getJob().title + " \u00b7 " + land + "\u0001" + hearts;
+			String skill = h.skillTitle();
+			shown = name + "\u0001" + (skill.isEmpty() ? "" : skill + " ") + h.getJob().title + " \u00b7 " + land + "\u0001" + hearts
+					+ "\u0001" + h.talkLine();
 		}
 		ServerPlayNetworking.send(player, new MenuPayload(speaker.getId(), shown, line, ids, labels));
 	}

@@ -174,6 +174,10 @@ public class CookGoal extends Goal {
 				ItemStack rest = mob.getInventory().addItem(result);
 				if (!rest.isEmpty()) mob.spawnAtLocation(rest);
 				mob.hearts(1);
+				if (mob.skillBonus()) {
+					ItemStack extra = mob.getInventory().addItem(result.copy());
+					if (!extra.isEmpty()) mob.spawnAtLocation(extra);
+				}
 				break;
 			}
 		}
