@@ -92,6 +92,8 @@ public class HearthmanEntity extends PathfinderMob {
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.STRING);
 	private int sayUntil;
 	/** Which hand-made skin this villager wears (the noble families), or -1 for the normal skin of their job. */
+	private static final EntityDataAccessor<Integer> DATA_REGION =
+			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Integer> DATA_SKIN =
 			SynchedEntityData.defineId(HearthmanEntity.class, EntityDataSerializers.INT);
 	/** Day number until which this villager has heard a scandal about the player and gives a cold shoulder. */
@@ -190,6 +192,7 @@ public class HearthmanEntity extends PathfinderMob {
 		builder.define(DATA_TRAIT, -1);
 		builder.define(DATA_SAY, "");
 		builder.define(DATA_SKIN, -1);
+		builder.define(DATA_REGION, 0);
 	}
 
 	public boolean isFemale() {
@@ -751,6 +754,11 @@ public class HearthmanEntity extends PathfinderMob {
 		}
 	}
 
+	/** Puts the job's usual tool back in hand (after a goal borrowed the hand for something else). */
+	public void restoreJobGear() {
+		applyJobGear();
+	}
+
 	private void applyJobGear() {
 		ItemStack gear = switch (getJob()) {
 			case WOODCUTTER -> new ItemStack(Items.IRON_AXE);
@@ -759,6 +767,11 @@ public class HearthmanEntity extends PathfinderMob {
 			case KNIGHT -> new ItemStack(Items.IRON_SWORD);
 			case STALKER -> new ItemStack(Items.POPPY);
 			case BLACKSMITH, MINER -> new ItemStack(Items.IRON_PICKAXE);
+			case FISHERMAN -> new ItemStack(Items.FISHING_ROD);
+			case LODGEKEEPER -> new ItemStack(Items.LANTERN);
+			case TRAVELER -> new ItemStack(Items.STICK);
+			case HEALER -> new ItemStack(ModItems.HEALING_DRAUGHT);
+			case PRIEST -> new ItemStack(Items.BOOK);
 			default -> ItemStack.EMPTY;
 		};
 		boolean knight = getJob() == Job.KNIGHT;
@@ -805,6 +818,17 @@ public class HearthmanEntity extends PathfinderMob {
 		goalSelector.addGoal(6, new CollectItemsGoal(this));
 		goalSelector.addGoal(7, new FellTreeGoal(this));
 		goalSelector.addGoal(7, new HarvestCropsGoal(this));
+		goalSelector.addGoal(6, new TravelGoal(this));
+		goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.AvoidEntityGoal<>(this, BanditEntity.class, 18.0f, 1.0, 1.4) {
+			@Override
+			public boolean canUse() {
+				return getJob() == Job.TRAVELER && super.canUse();
+			}
+		});
+		goalSelector.addGoal(3, new HealGoal(this));
+		goalSelector.addGoal(3, new com.hearthfolk.entity.goal.ShearMooshroomGoal(this));
+		goalSelector.addGoal(7, new FishGoal(this));
+		goalSelector.addGoal(7, new TendFireGoal(this));
 		goalSelector.addGoal(8, new NeighborGiftGoal(this));
 		goalSelector.addGoal(8, new NeighborSocialGoal(this));
 		goalSelector.addGoal(3, new KidPlayGoal(this));
@@ -928,6 +952,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case FARMER -> s.is(Items.WHEAT) || s.is(Items.WHEAT_SEEDS) || s.is(Items.CARROT) || s.is(Items.POTATO)
 					|| s.is(Items.BEETROOT) || s.is(Items.BEETROOT_SEEDS);
 			case HUNTER -> s.is(Items.PORKCHOP);
+			case FISHERMAN -> s.is(Items.COD) || s.is(Items.SALMON);
 			case STALKER -> s.has(DataComponents.FOOD) || s.is(ItemTags.FLOWERS) || STALKER_LOOT.contains(s.getItem());
 			default -> false;
 		};
@@ -936,6 +961,8 @@ public class HearthmanEntity extends PathfinderMob {
 	/** What this stack becomes on a campfire, or EMPTY if it can't be cooked. */
 	public ItemStack cookResult(ItemStack in) {
 		if (in.isEmpty()) return ItemStack.EMPTY;
+		// Fairy cooks turn gathered mushrooms into soup
+		if (in.is(Items.RED_MUSHROOM) || in.is(Items.BROWN_MUSHROOM)) return new ItemStack(Items.MUSHROOM_STEW);
 		return level().getRecipeManager()
 				.getRecipeFor(RecipeType.CAMPFIRE_COOKING, new SingleRecipeInput(in), level())
 				.map(h -> h.value().getResultItem(level().registryAccess()).copy())
@@ -1045,6 +1072,224 @@ public class HearthmanEntity extends PathfinderMob {
 		hall = p;
 	}
 
+	/** Village style this person grew up in: 0 Maple Hollow, 1 Maple Coast, 2 Frostbloom Hollow. */
+	// ------------------------------------------------------------------ conversations (v41)
+
+	private long talkDay = -1;
+	private int talkCount;
+	private long spaceUntil;
+
+	public boolean isSpouseOf(Player p) {
+		return spouse != null && spouse.equals(p.getUUID());
+	}
+
+	/** Counts a chat for today. True once they've had their fill (more than five a day). */
+	public boolean talkTired() {
+		long d = today();
+		if (d != talkDay) {
+			talkDay = d;
+			talkCount = 0;
+		}
+		talkCount++;
+		return talkCount > 5;
+	}
+
+	public String lastMemory() {
+		if (memories.isEmpty()) return null;
+		String m = memories.get(memories.size() - 1);
+		int i = m.indexOf(": ");
+		return i >= 0 ? m.substring(i + 2) : m;
+	}
+
+	public void doCuddle(Player p, boolean kiss) {
+		cuddle(p, kiss);
+	}
+
+	public boolean toggleFollowing() {
+		following = !following;
+		if (!following) home = blockPosition();
+		return following;
+	}
+
+	public int collectFor(Player p) {
+		return giveInventoryTo(p);
+	}
+
+	public void showCardPublic(Player p) {
+		showCard(p);
+	}
+
+	public void openMenu(net.minecraft.server.level.ServerPlayer p) {
+		setup();
+		getNavigation().stop();
+		getLookControl().setLookAt(p, 30.0f, 30.0f);
+		Conversation.open(this, p, null);
+	}
+
+	public void choose(net.minecraft.server.level.ServerPlayer p, int id) {
+		setup();
+		getLookControl().setLookAt(p, 30.0f, 30.0f);
+		Conversation.choose(this, p, id);
+	}
+
+	public boolean isGivenSpace() {
+		return level().getGameTime() < spaceUntil;
+	}
+
+	/** Everything the Stalker says. Returns his reply. */
+	public String stalkerConverse(int id, net.minecraft.server.level.ServerPlayer p) {
+		long now = level().getGameTime();
+		boolean tired = talkTired();
+		switch (id) {
+			case Conversation.S_GENTLE -> {
+				if (stalkerAngry) {
+					return "He says nothing. His fists unclench, just slightly.";
+				}
+				lastCareTick = now;
+				if (tired) return "He just listens, smiling faintly. He doesn't need more words.";
+				stalkerFeel(1, p);
+				hearts(3);
+				return stalkerMood < 3 ? "\"...You're talking to me?\" He blinks, as if he can't believe it.\n\n(A little warmer.)"
+						: "\"I like hearing your voice.\" He says it quietly.\n\n(He seems happier.)";
+			}
+			case Conversation.S_WHY -> {
+				String[] lines = isMarried()
+						? new String[]{"\"You're mine. I mean... we're together. I just like to be near you, love.\"", "\"Why wouldn't I follow? I'd follow you anywhere.\""}
+						: new String[]{"\"You were the first to look at me. Nobody looks at me.\"", "\"I'm not following. I'm... accompanying.\"",
+						"\"I just want to be near you. Is that so wrong?\""};
+				return lines[random.nextInt(lines.length)];
+			}
+			case Conversation.S_LIKE -> {
+				if (stalkerAngry) return "\"Don't. Don't say that now.\"";
+				lastCareTick = now;
+				if (tired) return "\"Say it again tomorrow. I'll still be here.\"";
+				if (stalkerMood >= 6) {
+					stalkerFeel(1, p);
+					hearts(10);
+					return "He freezes. \"Say it again. Please.\" His voice cracks.\n\n(♥)";
+				}
+				stalkerFeel(1, p);
+				hearts(4);
+				return "\"...Do you mean it?\" He studies your face for a long time.\n\n(He's warming to you.)";
+			}
+			case Conversation.S_SPACE -> {
+				if (stalkerAngry) return "\"No.\" That's all he says.";
+				if (stalkerMood >= 5) {
+					spaceUntil = now + 3600L;
+					lastCareTick = now;
+					return "\"...If that's what you want. I'll be nearby.\" He slowly turns away.\n\n(He'll give you about three minutes.)";
+				}
+				stalkerFeel(-1, p);
+				return "\"You don't want me around?\" He looks wounded.\n\n(That hurt him.)";
+			}
+			case Conversation.S_APOLOGISE -> {
+				if (!stalkerAngry) return "\"For what?\"";
+				int odds = stalkerGrudge == 0 ? 70 : stalkerGrudge == 1 ? 50 : stalkerGrudge == 2 ? 30 : 10;
+				if (random.nextInt(100) < odds) {
+					stalkerFeel(-stalkerMood + 1, p);
+					return "He breathes out slowly. \"...Alright. Alright. Just don't leave me out like that.\"\n\n(He calms down.)";
+				}
+				stalkerAttackAt = Math.max(tickCount + 60, stalkerAttackAt - 40);
+				return "\"Sorry doesn't undo it.\" He doesn't look at you.\n\n(It didn't work. Try a favourite gift, or run!)";
+			}
+			case Conversation.S_DAY -> {
+				if (tired) return "\"We've talked all day. It was perfect.\"";
+				lastCareTick = now;
+				stalkerFeel(1, p);
+				String[] lines = {"\"I watched you work today. You're wonderful at it.\"", "\"I counted the flowers I picked for you. Eleven.\"",
+						"\"Thank you for letting me stay close.\""};
+				return lines[random.nextInt(lines.length)] + "\n\n(♥)";
+			}
+			default -> {
+				return "He tilts his head.";
+			}
+		}
+	}
+
+	/** The priest's prayer: calms every furious Stalker that belongs to this player. Returns how many calmed down. */
+	public int pacifyStalkers(Player p) {
+		int n = 0;
+		for (HearthmanEntity h : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(64.0),
+				e -> e.isStalker() && e.stalkerAngry && p.getUUID().equals(e.stalkerOwner))) {
+			h.stalkerFeel(-h.stalkerMood + 1, p);
+			n++;
+		}
+		return n;
+	}
+
+	public int getStalkerMood() {
+		return stalkerMood;
+	}
+
+	// ------------------------------------------------------------------ travellers (v40)
+
+	private int[] route;
+	private int routeIdx;
+	private int routeDir = 1;
+	private long lingerUntil;
+
+	public void setRoute(int[] xz, int idx, int dir) {
+		route = xz;
+		routeIdx = idx;
+		routeDir = dir;
+	}
+
+	public int routeLength() {
+		return route == null ? 0 : route.length / 2;
+	}
+
+	public int getRouteIdx() {
+		return routeIdx;
+	}
+
+	public void setRouteIdx(int i) {
+		routeIdx = i;
+	}
+
+	public int getRouteDir() {
+		return routeDir;
+	}
+
+	public boolean isLingering() {
+		return tickCount < lingerUntil;
+	}
+
+	/** The route point's block position at ground level, or null if its chunk isn't loaded. */
+	public BlockPos routePoint(int i) {
+		if (route == null || i < 0 || i >= route.length / 2) return null;
+		int x = route[i * 2];
+		int z = route[i * 2 + 1];
+		if (!level().hasChunk(x >> 4, z >> 4)) return null;
+		return new BlockPos(x, level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+	}
+
+	/** Reached the end of the road: greet the village, share news, rest a while, then walk back the way they came. */
+	public void travelerArrive() {
+		routeDir = -routeDir;
+		routeIdx = Math.max(0, Math.min(routeLength() - 1, routeIdx + routeDir));
+		lingerUntil = tickCount + 700;
+		String[] lines = {"What a fine village!", "Ah, rest at last.", "Greetings, neighbours!", "The road was kind today."};
+		speak(lines[random.nextInt(lines.length)]);
+		shareNews("A traveller arrived with news from the next village", 30.0);
+		addMemory("Reached a village after a long walk");
+	}
+
+	private void travelerTick() {
+		if (route == null) {
+			discard();
+			return;
+		}
+		if (tickCount % 60 == 0 && level().getNearestPlayer(this, 150.0) == null) discard();
+	}
+
+	public void setRegion(int r) {
+		entityData.set(DATA_REGION, r);
+	}
+
+	public int getRegion() {
+		return entityData.get(DATA_REGION);
+	}
+
 	public BlockPos getHall() {
 		return hall;
 	}
@@ -1089,7 +1334,7 @@ public class HearthmanEntity extends PathfinderMob {
 	}
 
 	public Hobby getHobby() {
-		return Hobby.of(getUUID());
+		return Hobby.of(getUUID(), getRegion());
 	}
 
 	public void holdItem(ItemStack stack) {
@@ -1159,15 +1404,28 @@ public class HearthmanEntity extends PathfinderMob {
 	/** Single grown-up villagers (not knights, nobles or elders) can fall for one another. */
 	public boolean canCourt() {
 		return spouse == null && mate == null && !isKid() && !isInfant() && !isElder() && !isStalker() && !isNoble()
-				&& !isCaptive() && getJob() != Job.KNIGHT;
+				&& !isCaptive() && getJob() != Job.KNIGHT && (getJob() != Job.TRAVELER || isLingering()) && getJob() != Job.PRIEST;
 	}
 
 	public boolean canCourt(HearthmanEntity other) {
 		return canCourt() && other.canCourt() && isFemale() != other.isFemale();
 	}
 
+	private void settleWith(HearthmanEntity partner) {
+		route = null;
+		routeIdx = 0;
+		lingerUntil = 0;
+		setJob(isFemale() ? Job.COOK : Job.FARMER);
+		home = partner.home != null ? partner.home : partner.blockPosition();
+		applyJobGear();
+		setPersistenceRequired();
+	}
+
 	/** Two villagers marry: the bride moves in with the groom. */
 	public void wed(HearthmanEntity other) {
+		// a traveller who marries a villager settles down in the villager's village
+		if (getJob() == Job.TRAVELER) settleWith(other);
+		if (other.getJob() == Job.TRAVELER) other.settleWith(this);
 		mate = other.getUUID();
 		mateName = other.displayName();
 		other.mate = getUUID();
@@ -1308,6 +1566,8 @@ public class HearthmanEntity extends PathfinderMob {
 		kid.parentId = getUUID();
 		kid.birthDay = today();
 		kid.home = getHome();
+		// a village child takes after one of its parents's villages, picked at random
+		kid.setRegion(random.nextBoolean() ? getRegion() : partner.getRegion());
 		kid.moveTo(getX(), getY(), getZ(), getYRot(), 0.0f);
 		kid.setup();
 		level().addFreshEntity(kid);
@@ -1494,6 +1754,11 @@ public class HearthmanEntity extends PathfinderMob {
 			case BLACKSMITH -> s.is(Items.IRON_INGOT) || s.is(Items.COAL) || s.is(Items.COOKED_BEEF) || s.is(Items.GOLD_INGOT);
 			case MINER -> s.is(Items.COOKED_BEEF) || s.is(Items.BREAD) || s.is(Items.COAL) || s.is(Items.GOLDEN_CARROT);
 			case NOBLE -> s.is(Items.GOLDEN_APPLE) || s.is(Items.GOLD_INGOT) || s.is(Items.CAKE) || s.is(Items.HONEY_BOTTLE) || s.is(Items.PUMPKIN_PIE);
+			case FISHERMAN -> s.is(Items.COOKED_SALMON) || s.is(Items.COOKED_COD) || s.is(Items.NAUTILUS_SHELL) || s.is(Items.BREAD);
+			case LODGEKEEPER -> s.is(ModItems.MAPLE_SYRUP) || s.is(Items.HONEY_BOTTLE) || s.is(Items.PUMPKIN_PIE) || s.is(Items.COOKIE);
+			case TRAVELER -> s.is(Items.BREAD) || s.is(Items.COOKED_BEEF) || s.is(Items.MAP) || s.is(Items.COMPASS);
+			case HEALER -> s.is(ItemTags.FLOWERS) || s.is(Items.SWEET_BERRIES) || s.is(ModItems.MAPLE_SYRUP) || s.is(Items.HONEY_BOTTLE);
+			case PRIEST -> s.is(Items.GOLD_INGOT) || s.is(Items.BREAD) || s.is(Items.CANDLE) || s.is(Items.PUMPKIN_PIE);
 		};
 	}
 
@@ -1510,6 +1775,11 @@ public class HearthmanEntity extends PathfinderMob {
 			case BLACKSMITH -> "iron ingots, coal, gold and steak";
 			case MINER -> "steak, bread, coal and golden carrots";
 			case NOBLE -> "golden apples, gold, cake and honey";
+			case FISHERMAN -> "cooked salmon, cooked cod, shells and bread";
+			case LODGEKEEPER -> "maple syrup, honey, pumpkin pie and cookies";
+			case TRAVELER -> "bread, steak, maps and compasses";
+			case HEALER -> "flowers, sweet berries, syrup and honey";
+			case PRIEST -> "gold, bread, candles and pumpkin pie";
 		};
 	}
 
@@ -1521,6 +1791,10 @@ public class HearthmanEntity extends PathfinderMob {
 		if (isStalker()) return stalkerInteract(player, hand, held);
 		if (getJob() == Job.BLACKSMITH && held.isDamageableItem() && held.isDamaged()) return smithRepair(player, held);
 		boolean ring = held.is(ModItems.WEDDING_RING);
+		if (ring && getJob() == Job.TRAVELER) {
+			if (!level().isClientSide) speak("Just passing through, friend.");
+			return InteractionResult.sidedSuccess(level().isClientSide);
+		}
 		boolean gift = isGift(held);
 		boolean book = held.is(Items.BOOK);
 		if (!ring && !gift && !book && !held.isEmpty()) return super.mobInteract(player, hand);
@@ -1984,15 +2258,9 @@ public class HearthmanEntity extends PathfinderMob {
 				say(player, Component.literal(moved > 0
 						? displayName() + " hands over everything " + he() + "'s gathered."
 						: displayName() + " has nothing to give right now.").withStyle(ChatFormatting.LIGHT_PURPLE));
-			} else {
-				following = !following;
-				if (!following) home = blockPosition();
-				say(player, Component.literal(following
-						? displayName() + " will follow you. ♥"
-						: displayName() + " will stay and work around here.").withStyle(ChatFormatting.LIGHT_PURPLE));
-				cuddle(player, true); // a kiss for your spouse
+			} else if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+				openMenu(sp);
 			}
-			hearts(2);
 			return;
 		}
 		if (isKid()) {
@@ -2000,8 +2268,10 @@ public class HearthmanEntity extends PathfinderMob {
 			if (player.isShiftKeyDown()) {
 				if (isInfant()) pickUp(player);
 				else showCard(player);
-			} else {
+			} else if (isInfant() || !(player instanceof net.minecraft.server.level.ServerPlayer)) {
 				cuddle(player, false);
+			} else {
+				openMenu((net.minecraft.server.level.ServerPlayer) player);
 			}
 			return;
 		}
@@ -2009,7 +2279,8 @@ public class HearthmanEntity extends PathfinderMob {
 			cuddle(player, false); // sneak + click: a friendly hug
 			return;
 		}
-		showCard(player);
+		if (player instanceof net.minecraft.server.level.ServerPlayer sp) openMenu(sp);
+		else showCard(player);
 	}
 
 	private String heartBar() {
@@ -2048,6 +2319,10 @@ public class HearthmanEntity extends PathfinderMob {
 			feelings.values().removeIf(v -> v == 0);
 		}
 		setup();
+		if (getJob() == Job.TRAVELER) {
+			travelerTick();
+			return;
+		}
 		if (!isKid()) parentTick();
 		if (isStalker()) {
 			stalkerTick();
@@ -2144,6 +2419,7 @@ public class HearthmanEntity extends PathfinderMob {
 		kid.parentId = getUUID();
 		kid.birthDay = today();
 		kid.home = getHome();
+		kid.setRegion(getRegion());
 		kid.moveTo(getX(), getY(), getZ(), getYRot(), 0.0f);
 		kid.setup();
 		level().addFreshEntity(kid);
@@ -2176,7 +2452,10 @@ public class HearthmanEntity extends PathfinderMob {
 
 	private void growUp() {
 		Player parent = getSpousePlayer();
-		setJob(getSkin() >= 0 ? Job.NOBLE : Job.byIndex(random.nextInt(4)));
+		Job grown = Job.byIndex(random.nextInt(4));
+		if (getRegion() == 1 && grown == Job.WOODCUTTER) grown = Job.FISHERMAN;
+		if (getRegion() == 2 && grown == Job.HUNTER && random.nextBoolean()) grown = Job.LODGEKEEPER;
+		setJob(getSkin() >= 0 ? Job.NOBLE : grown);
 		spouse = null;
 		birthDay = -1;
 		applyScale(false);
@@ -2377,7 +2656,11 @@ public class HearthmanEntity extends PathfinderMob {
 					: displayName() + " has nothing for you right now.").withStyle(ChatFormatting.LIGHT_PURPLE));
 		} else {
 			lastCareTick = level().getGameTime();
-			say(player, Component.literal(displayName() + " just looks at you.  " + moodBar()).withStyle(ChatFormatting.LIGHT_PURPLE));
+			if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+				openMenu(sp);
+			} else {
+				say(player, Component.literal(displayName() + " just looks at you.  " + moodBar()).withStyle(ChatFormatting.LIGHT_PURPLE));
+			}
 			if (stalkerMood > 3) hearts(2);
 		}
 		return InteractionResult.sidedSuccess(false);
@@ -2417,7 +2700,7 @@ public class HearthmanEntity extends PathfinderMob {
 				stalkerJoin(owner);
 				return;
 			}
-			if (distanceToSqr(owner) > 900.0 && !isSleeping()) stalkerJoin(owner);
+			if (distanceToSqr(owner) > 900.0 && !isSleeping() && !isGivenSpace()) stalkerJoin(owner);
 		}
 		if (tickCount % 200 == 0 && !hasRoom() && now - lastStashTick > 6000L) stashTreasures(sl, owner);
 		// he carries a tiny pocket fire: raw food in his pockets gets cooked now and then
@@ -2508,6 +2791,34 @@ public class HearthmanEntity extends PathfinderMob {
 		}
 	}
 
+	private long jealousWarnAt = -100000L;
+
+	/**
+	 * A compliment or flirt he can see makes the Stalker jealous: a glare and a mutter the first time,
+	 * and his feelings drop if it happens again within five minutes.
+	 */
+	public void chatJealousy(Player player, int amount) {
+		if (isStalker()) return;
+		long now = level().getGameTime();
+		for (HearthmanEntity h : level().getEntitiesOfClass(HearthmanEntity.class, getBoundingBox().inflate(24.0),
+				e -> e != this && e.isStalker() && player.getUUID().equals(e.stalkerOwner) && e.isAlive() && e.hasLineOfSight(this))) {
+			if (now - h.jealousWarnAt > 6000L) {
+				h.jealousWarnAt = now;
+				h.speak("...Who's that?");
+				h.sparks(ParticleTypes.SMOKE, 4);
+				player.displayClientMessage(Component.literal(h.displayName() + " is watching you, eyes narrowed.")
+						.withStyle(ChatFormatting.DARK_PURPLE), true);
+			} else {
+				h.jealousWarnAt = now;
+				h.stalkerFeel(-amount, player);
+				h.sparks(ParticleTypes.ANGRY_VILLAGER, 4);
+				h.speak("Again?!");
+				player.displayClientMessage(Component.literal(h.displayName() + " can't stand watching you be sweet to someone else.")
+						.withStyle(ChatFormatting.DARK_RED), true);
+			}
+		}
+	}
+
 	// ------------------------------------------------------------------ sounds
 
 	@Override
@@ -2575,6 +2886,14 @@ public class HearthmanEntity extends PathfinderMob {
 		tag.putLong("LastAnniv", lastAnniversary);
 		tag.putLong("LastDinner", lastDinnerDay);
 		tag.putLong("LastHobby", lastHobbyDay);
+		tag.putInt("Region", getRegion());
+		tag.putLong("TalkDay", talkDay);
+		tag.putInt("TalkCount", talkCount);
+		if (route != null) {
+			tag.putIntArray("Route", route);
+			tag.putInt("RouteIdx", routeIdx);
+			tag.putInt("RouteDir", routeDir);
+		}
 		net.minecraft.nbt.ListTag gl = new net.minecraft.nbt.ListTag();
 		for (String g : gossip) gl.add(net.minecraft.nbt.StringTag.valueOf(g));
 		tag.put("Gossip", gl);
@@ -2640,6 +2959,14 @@ public class HearthmanEntity extends PathfinderMob {
 		kidsBorn = tag.getInt("KidsBorn");
 		lastAnniversary = tag.contains("LastAnniv") ? tag.getLong("LastAnniv") : -1;
 		lastDinnerDay = tag.contains("LastDinner") ? tag.getLong("LastDinner") : -1;
+		setRegion(tag.getInt("Region"));
+		talkDay = tag.contains("TalkDay") ? tag.getLong("TalkDay") : -1;
+		talkCount = tag.getInt("TalkCount");
+		if (tag.contains("Route")) {
+			route = tag.getIntArray("Route");
+			routeIdx = tag.getInt("RouteIdx");
+			routeDir = tag.getInt("RouteDir") == 0 ? 1 : tag.getInt("RouteDir");
+		}
 		lastHobbyDay = tag.contains("LastHobby") ? tag.getLong("LastHobby") : -1;
 		gossip.clear();
 		net.minecraft.nbt.ListTag gl = tag.getList("Gossip", 8);

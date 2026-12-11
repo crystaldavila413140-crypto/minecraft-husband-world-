@@ -57,8 +57,36 @@ public class HearthmanRenderer extends HumanoidMobRenderer<HearthmanEntity, Play
 		}
 	}
 
+	private static final java.util.Map<ResourceLocation, ResourceLocation[]> REGIONAL = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/** Coast and frost villagers wear local clothes (same faces and hair, recoloured outfits). */
+	private static ResourceLocation regional(ResourceLocation base, int region) {
+		if (region <= 0 || region > 3) return base;
+		String path = base.getPath();
+		if (region == 3) {
+			if (path.contains("noble") || path.contains("stalker") || path.contains("fisherman") || path.contains("lodgekeeper")) return base;
+			ResourceLocation[] fs = REGIONAL.computeIfAbsent(base, b -> new ResourceLocation[]{null,
+					HearthfolkMod.id(b.getPath().replace(".png", "_coast.png")), HearthfolkMod.id(b.getPath().replace(".png", "_frost.png")),
+					HearthfolkMod.id(b.getPath().replace(".png", "_fairy.png"))});
+			return fs[3];
+		}
+		if (path.contains("noble") || path.contains("stalker") || path.contains("fisherman") || path.contains("lodgekeeper") || path.contains("traveler") || path.contains("healer") || path.contains("priest")) {
+			return base;
+		}
+		ResourceLocation[] set = REGIONAL.computeIfAbsent(base, b -> new ResourceLocation[]{
+				null,
+				HearthfolkMod.id(b.getPath().replace(".png", "_coast.png")),
+				HearthfolkMod.id(b.getPath().replace(".png", "_frost.png")),
+				HearthfolkMod.id(b.getPath().replace(".png", "_fairy.png"))});
+		return set[region];
+	}
+
 	@Override
 	public ResourceLocation getTextureLocation(HearthmanEntity entity) {
+		return regional(baseTexture(entity), entity.getRegion());
+	}
+
+	private ResourceLocation baseTexture(HearthmanEntity entity) {
 		int skin = entity.getSkin();
 		if (skin >= 0 && skin < NOBLE_SKINS.length) return NOBLE_SKINS[skin];
 		if (entity.isInfant()) {
