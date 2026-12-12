@@ -1,0 +1,7 @@
+{
+  "type": "hearthfolk:hamlet",
+  "biomes": "#hearthfolk:has_hamlet_frost",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

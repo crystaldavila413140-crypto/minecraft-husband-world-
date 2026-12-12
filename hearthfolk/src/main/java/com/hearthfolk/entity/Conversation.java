@@ -18,7 +18,9 @@ import java.util.List;
 /** The Sims-style conversation menu for villagers: what can be said, and how each personality takes it. */
 public final class Conversation {
 	public static final int CHAT = 1, DAY = 2, COMPLIMENT = 3, JOKE = 4, GOSSIP = 5, FLIRT = 6, DEEP = 7, ARGUE = 8, HUG = 9, KISS = 10,
-			TRADE = 11, INFO = 12, FOLLOW = 13, ITEMS = 14, BACK = 15;
+			TRADE = 11, INFO = 12, FOLLOW = 13, ITEMS = 14, BACK = 15, ASK = 16;
+	public static final int T_WORK = 90, T_HOBBY = 91, T_DREAM = 92, T_SKILL = 93, T_HOME = 94, T_NEIGHBOURS = 95, T_STORY = 96, T_ADVICE = 97,
+			T_WEATHER = 98, T_FOOD = 99, T_FEELING = 100, T_PLANS = 101;
 	public static final int C_HOME = 30, C_WORK = 31, C_HOBBY = 32, C_OUTFIT = 33;
 	public static final int HEAL = 70, BLESS = 71, B_REGEN = 72, B_RESIST = 73, B_LUCK = 74, PRAY = 75, B_STRENGTH = 76;
 	public static final int D_SUPPORT = 40, D_JOKE = 41, D_ADVICE = 42;
@@ -94,6 +96,7 @@ public final class Conversation {
 			o.add(new Opt(JOKE, "Tell a joke"));
 			o.add(new Opt(GOSSIP, "Gossip"));
 			o.add(new Opt(FLIRT, "Flirt"));
+			o.add(new Opt(ASK, "Ask about..."));
 			o.add(new Opt(DEEP, "Deep talk"));
 			o.add(new Opt(ARGUE, "Pick a fight"));
 			o.add(new Opt(HUG, "Hug"));
@@ -122,6 +125,7 @@ public final class Conversation {
 		if (h.isKid()) {
 			o.add(new Opt(CHAT, "Chat"));
 			o.add(new Opt(JOKE, "Tell a joke"));
+			o.add(new Opt(T_STORY, "Ask for a story"));
 			o.add(new Opt(HUG, "Hug"));
 			o.add(new Opt(INFO, "Info card"));
 			return o;
@@ -129,6 +133,7 @@ public final class Conversation {
 		o.add(new Opt(CHAT, "Chat"));
 		o.add(new Opt(GOSSIP, h.getJob() == Job.TRAVELER ? "News from the road" : "Gossip"));
 		o.add(new Opt(COMPLIMENT, "Compliment..."));
+		o.add(new Opt(ASK, "Ask about..."));
 		if (hasWares(h)) o.add(new Opt(TRADE, "Trade: " + dealFor(h).describe()));
 		o.add(new Opt(INFO, "Info card"));
 		return o;
@@ -161,6 +166,26 @@ public final class Conversation {
 				HearthNet.open(p, h, h.getName().getString(), "\"Oh? What did you want to say?\"", sub);
 				return;
 			}
+			case ASK -> {
+				List<Opt> sub = new ArrayList<>();
+				sub.add(new Opt(T_WORK, "Their work"));
+				sub.add(new Opt(T_HOBBY, "Their hobby"));
+				sub.add(new Opt(T_DREAM, "Their dream in life"));
+				sub.add(new Opt(T_SKILL, "How good they are"));
+				sub.add(new Opt(T_FEELING, "How they feel"));
+				sub.add(new Opt(T_HOME, "Their home and family"));
+				sub.add(new Opt(T_NEIGHBOURS, "The neighbours"));
+				sub.add(new Opt(T_FOOD, "Favourite food"));
+				sub.add(new Opt(T_WEATHER, "The weather"));
+				sub.add(new Opt(T_PLANS, "Their plans"));
+				sub.add(new Opt(T_STORY, "Ask for a story"));
+				sub.add(new Opt(T_ADVICE, "Ask for advice"));
+				sub.add(new Opt(BACK, "Never mind"));
+				HearthNet.open(p, h, h.getName().getString(), "\"What would you like to know?\"", sub);
+				return;
+			}
+			case T_WORK, T_HOBBY, T_DREAM, T_SKILL, T_HOME, T_NEIGHBOURS, T_STORY, T_ADVICE, T_WEATHER, T_FOOD, T_FEELING, T_PLANS ->
+				reply = topic(h, p, id);
 			case C_HOME, C_WORK, C_HOBBY, C_OUTFIT -> reply = compliment(h, p, id);
 			case JOKE -> reply = joke(h, p);
 			case GOSSIP -> reply = gossip(h);
@@ -229,6 +254,50 @@ public final class Conversation {
 	}
 
 	// ------------------------------------------------------------------ replies
+
+	private static String topic(HearthmanEntity h, ServerPlayer p, int id) {
+		RandomSource r = h.getRandom();
+		if (h.talkTired()) return "\"Mm, I think I've said all I can for today.\"";
+		String line;
+		switch (id) {
+			case T_WORK -> line = h.getJob() == Job.UNEMPLOYED ? "\"I'm between jobs. " + jobLine(h).replace("\"", "") + "\""
+					: "\"I'm the village " + h.getJob().name().toLowerCase() + ". " + jobLine(h).replace("\"", "") + "\"";
+			case T_HOBBY -> {
+				Hobby hb = h.getHobby();
+				line = "\"I love " + hb.title.toLowerCase() + ". " + hb.lines[r.nextInt(hb.lines.length)] + "\"";
+			}
+			case T_DREAM -> {
+				Ambition a = h.ambition();
+				line = "\"My dream? To " + a.text + ". " + (h.ambitionProgress() > 0 ? "I'm already working on it!" : "I haven't started yet.") + "\"";
+			}
+			case T_SKILL -> {
+				int lv = h.skillLevel();
+				line = lv >= 4 ? "\"Modestly? I'm among the best in the valley.\""
+						: lv >= 2 ? "\"I know my way around. Still learning every day.\""
+						: "\"Oh, I'm only getting started, really.\"";
+			}
+			case T_FEELING -> line = h.isGlum() ? "\"Not great, honestly. Thank you for asking.\""
+					: pick(r, "\"Quite well, thank you!\"", "\"Content. It's a good day.\"", "\"Can't complain.\"");
+			case T_HOME -> line = h.isMarried()
+					? pick(r, "\"Home is where my family is.\"", "\"Married life suits me.\"")
+					: pick(r, "\"I keep a tidy little place. Come by anytime.\"", "\"Home is quiet. I like it that way.\"");
+			case T_NEIGHBOURS -> line = pick(r, "\"Everyone here looks out for each other.\"", "\"I hear the neighbours talk a great deal. Mostly kindly.\"",
+					"\"Some of them argue, then make up. That's village life.\"");
+			case T_FOOD -> line = pick(r, "\"Warm bread and maple syrup, every time.\"", "\"A hearty stew after a long day.\"", "\"Baked potatoes. Simple, perfect.\"",
+					"\"Honey cake, if I'm honest.\"");
+			case T_WEATHER -> line = h.level().isThundering() ? "\"Thunder! I'm staying indoors.\""
+					: h.level().isRaining() ? "\"The rain is good for the crops.\"" : "\"Fine weather. Make the most of it.\"";
+			case T_PLANS -> line = h.level().isDay() ? "\"Work first, then maybe a little time for my hobby.\"" : "\"Bed soon. Tomorrow is another busy day.\"";
+			case T_STORY -> line = h.isKid() ? pick(r, "\"Once a bunny found a really big carrot... and ate it!\"", "\"There's a giant in the hills. Maybe.\"")
+					: pick(r, "\"Long ago a fox stole a whole pie from the hall. We never found the crumbs.\"",
+							"\"They say the old castle was built in a single summer by a hundred hands.\"",
+							"\"A traveller once told me the sea has a song. I've heard it. It's true.\"");
+			default -> line = pick(r, "\"Be kind, work steadily, and don't skip dinner.\"", "\"Wait until morning before big decisions.\"",
+					"\"Keep your friends close, and your chests sorted.\"");
+		}
+		h.addFeeling(p.getUUID(), 1);
+		return line + "\n\n(You get on a little better.)";
+	}
 
 	private static String chat(HearthmanEntity h, ServerPlayer p) {
 		RandomSource r = h.getRandom();

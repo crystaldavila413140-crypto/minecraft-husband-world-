@@ -1,7 +1,19 @@
 {
   "structures": [
     {
-      "structure": "hearthfolk:hamlet",
+      "structure": "hearthfolk:hamlet_maple",
+      "weight": 1
+    },
+    {
+      "structure": "hearthfolk:hamlet_coast",
+      "weight": 1
+    },
+    {
+      "structure": "hearthfolk:hamlet_frost",
+      "weight": 1
+    },
+    {
+      "structure": "hearthfolk:hamlet_fairy",
       "weight": 1
     }
   ],

@@ -96,7 +96,8 @@ public class ConversationScreen extends Screen {
 			case 70, 71, 72, 73, 74, 75, 76 -> 0xFF7CC47A;   // healing and blessings: green
 			case 8, 63, 64, 83 -> 0xFFD65A4A;           // quarrel, threats: red
 			case 12, 5 -> 0xFF6FA8DC;                   // info, gossip: blue
-			case 15 -> 0xFF999999;                      // back
+			case 15 -> 0xFF999999;
+			case 16, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101 -> 0xFFB48CE0;   // questions: lilac                      // back
 			default -> 0xFFC9A66B;
 		};
 	}

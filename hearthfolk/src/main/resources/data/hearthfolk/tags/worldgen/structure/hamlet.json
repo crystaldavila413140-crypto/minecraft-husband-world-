@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "hearthfolk:hamlet"
+    "hearthfolk:hamlet_maple",
+    "hearthfolk:hamlet_coast",
+    "hearthfolk:hamlet_frost",
+    "hearthfolk:hamlet_fairy"
   ]
 }
