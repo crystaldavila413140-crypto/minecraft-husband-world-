@@ -245,6 +245,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		decorations();
 		if (variant == 1 || variant == 2) ambience();
 		storeRoom(18, 22, true);
+		schoolHouse(12, 2, true);
 		sheepPen();
 		placeFences();
 		spawnFolk();
@@ -1189,6 +1190,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		}
 		fairyExtras();
 		storeRoom(10, 33, false);
+		schoolHouse(22, 33, false);
 		placeFences();
 		spawnFairyFolk();
 		spawnFairyExtras();
@@ -1330,6 +1332,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		spawn(Job.FARMER, c[4].world(4, 0, 4), true);
 		spawn(Job.FARMER, c[5].world(3, 0, 3), false);
 		spawn(Job.COOK, c[5].world(4, 0, 4), true);
+		spawn(Job.TEACHER, at(26, 0, 36), true);
 		spawn(Job.SORTER, at(14, 0, 36), false);
 		spawn(Job.SORTER, at(15, 0, 36), true);
 		spawn(Job.COOK, c[6].world(3, 0, 3), false);
@@ -1924,6 +1927,7 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		spawn(Job.STALKER, at(12, 0, 29), false);
 		spawn(Job.PRIEST, at(25, 0, 4), false);
 		// two copper sorters keep the chests tidy
+		spawn(Job.TEACHER, at(16, 0, 5), true);
 		spawn(Job.SORTER, at(22, 0, 25), false);
 		spawn(Job.SORTER, at(23, 0, 25), true);
 		// knights: one by the plaza, one on the main street
@@ -2369,6 +2373,78 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		set(x0 + 5, 3, z0 + 3, Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
 		set(x0 + 5, 4, z0 + 3, Blocks.CHAIN);
 		if (path) pathLine(dx, 16, dx, z0 - 1);
+	}
+
+	private static int zz(int z0, int dz, boolean south) {
+		return south ? z0 + dz : z0 + 6 - dz;
+	}
+
+	/**
+	 * The little schoolhouse: 8 wide and 7 deep, a blackboard, a lectern, four tiny desks, bookshelves and a bell outside.
+	 * Design coordinates run dx 0..7 and dz 0..6 with the door in the dz = 6 wall; doorSouth false turns the room round.
+	 */
+	private void schoolHouse(int x0, int z0, boolean south) {
+		int w = 8;
+		int d = 7;
+		BlockState planks = ModBlocks.MAPLE_PLANKS.defaultBlockState();
+		BlockState log = ModBlocks.MAPLE_LOG.defaultBlockState();
+		BlockState cobble = Blocks.COBBLESTONE.defaultBlockState();
+		for (int dx = -1; dx <= w; dx++) {
+			for (int dz = -1; dz <= d; dz++) {
+				int z = zz(z0, dz, south);
+				for (int y = 0; y <= 6; y++) set(x0 + dx, y, z, Blocks.AIR);
+				boolean inside = dx >= 0 && dx < w && dz >= 0 && dz < d;
+				set(x0 + dx, -1, z, inside ? planks : Blocks.GRASS_BLOCK.defaultBlockState());
+			}
+		}
+		for (int dx = 0; dx < w; dx++) {
+			for (int dz = 0; dz < d; dz++) {
+				boolean edge = dx == 0 || dx == w - 1 || dz == 0 || dz == d - 1;
+				if (!edge) continue;
+				boolean corner = (dx == 0 || dx == w - 1) && (dz == 0 || dz == d - 1);
+				int z = zz(z0, dz, south);
+				for (int y = 0; y <= 3; y++) {
+					boolean window = y == 2 && (dx == 0 || dx == w - 1) && (dz == 2 || dz == 4);
+					BlockState b = corner ? log : (y == 0 ? cobble : planks);
+					if (window) b = Blocks.GLASS_PANE.defaultBlockState();
+					set(x0 + dx, y, z, b);
+				}
+			}
+		}
+		// door, with a lantern either side
+		int doorZ = zz(z0, d - 1, south);
+		for (int y = 0; y <= 1; y++) set(x0 + 3, y, doorZ, Blocks.AIR);
+		// roof
+		for (int dx = -1; dx <= w; dx++) {
+			for (int dz = -1; dz <= d; dz++) {
+				boolean rim = dx == -1 || dx == w || dz == -1 || dz == d;
+				set(x0 + dx, 4, zz(z0, dz, south), rim ? Blocks.OAK_SLAB.defaultBlockState() : planks);
+			}
+		}
+		for (int dx = 1; dx < w - 1; dx++) {
+			for (int dz = 1; dz < d - 1; dz++) set(x0 + dx, 5, zz(z0, dz, south), Blocks.OAK_SLAB);
+		}
+		// blackboard, chalk ledge and lectern at the front
+		for (int dx = 2; dx <= 5; dx++) {
+			set(x0 + dx, 1, zz(z0, 0, south), Blocks.BLACK_CONCRETE);
+			set(x0 + dx, 2, zz(z0, 0, south), Blocks.BLACK_CONCRETE);
+			set(x0 + dx, 0, zz(z0, 1, south), Blocks.WHITE_CARPET);
+		}
+		set(x0 + 6, 0, zz(z0, 2, south), Blocks.LECTERN);
+		// four tiny desks and two bookshelves
+		for (int dx : new int[]{2, 3, 5, 6}) set(x0 + dx, 0, zz(z0, 5, south), Blocks.OAK_SLAB);
+		for (int dz : new int[]{1, 2}) {
+			for (int y = 0; y <= 1; y++) {
+				set(x0 + 1, y, zz(z0, dz, south), Blocks.BOOKSHELF);
+			}
+		}
+		set(x0 + 3, 3, zz(z0, 3, south), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		set(x0 + 6, 3, zz(z0, 4, south), Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, true));
+		// the school bell on a post by the door
+		int bz = zz(z0, d - 2, south);
+		set(x0 + w, 0, bz, Blocks.SPRUCE_FENCE);
+		set(x0 + w, 1, bz, Blocks.SPRUCE_FENCE);
+		set(x0 + w, 2, bz, Blocks.BELL);
 	}
 
 	private void spawn(Job job, BlockPos pos, boolean female) {

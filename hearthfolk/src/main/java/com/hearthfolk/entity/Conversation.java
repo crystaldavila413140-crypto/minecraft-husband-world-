@@ -275,6 +275,7 @@ public final class Conversation {
 			case LODGEKEEPER -> pick(r, "\"A good fire keeps a village together.\"", "\"Warm syrup's the best cure for the cold.\"");
 			case HEALER -> pick(r, "\"A little syrup, a few berries, and a lot of patience. That's all medicine is.\"", "\"Nobody should suffer when a draught will do.\"");
 			case PRIEST -> pick(r, "\"Peace be with you, friend.\"", "\"The bell rings at dusk, as it always has.\"");
+			case TEACHER -> pick(r, "\"School runs from the bright morning until midday. Every little one is welcome.\"", "\"Teaching is the best job in the world.\"");
 			case UNEMPLOYED -> pick(r, "\"Between jobs at the moment. Plenty of time for a chat!\"", "\"I quit the old trade. Honestly? It feels good.\"");
 			case SORTER -> pick(r, "\"Sixty-four to a stack, and every stack in its place.\"", "\"A tidy chest is a happy chest.\"");
 			case TRAVELER -> pick(r, "\"I've walked these roads more times than I can count.\"", "\"Every village has its own smell. Bread, mostly.\"");

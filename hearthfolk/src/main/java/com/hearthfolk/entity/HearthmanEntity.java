@@ -798,6 +798,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case HEALER -> new ItemStack(ModItems.HEALING_DRAUGHT);
 			case PRIEST -> new ItemStack(Items.BOOK);
 			case SORTER -> new ItemStack(Items.COPPER_INGOT);
+			case TEACHER -> new ItemStack(Items.BOOK);
 			default -> ItemStack.EMPTY;
 		};
 		boolean knight = getJob() == Job.KNIGHT;
@@ -859,6 +860,8 @@ public class HearthmanEntity extends PathfinderMob {
 		goalSelector.addGoal(8, new NeighborSocialGoal(this));
 		goalSelector.addGoal(7, new PartyGoal(this));
 		goalSelector.addGoal(5, new SortChestsGoal(this));
+		goalSelector.addGoal(2, new SchoolGoal(this));
+		goalSelector.addGoal(2, new TeachGoal(this));
 		goalSelector.addGoal(3, new KidPlayGoal(this));
 		goalSelector.addGoal(1, new StalkerCreeperGuardGoal(this));
 		goalSelector.addGoal(2, new StalkerShyGoal(this));
@@ -1803,9 +1806,13 @@ public class HearthmanEntity extends PathfinderMob {
 	private static final int[] SKILL_STEPS = {0, 40, 150, 350, 700};
 	private static final String[] SKILL_NAMES = {"Novice", "Apprentice", "Skilled", "Expert", "Master"};
 
+	public void awardSkill(int n) {
+		if (hasSkills()) gainSkill(n);
+	}
+
 	public boolean hasSkills() {
 		return switch (getJob()) {
-			case WOODCUTTER, FARMER, HUNTER, COOK, BLACKSMITH, FISHERMAN, LODGEKEEPER, HEALER, MINER, SORTER -> true;
+			case WOODCUTTER, FARMER, HUNTER, COOK, BLACKSMITH, FISHERMAN, LODGEKEEPER, HEALER, MINER, SORTER, TEACHER -> true;
 			default -> false;
 		};
 	}
@@ -2413,6 +2420,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case HEALER -> s.is(ItemTags.FLOWERS) || s.is(Items.SWEET_BERRIES) || s.is(ModItems.MAPLE_SYRUP) || s.is(Items.HONEY_BOTTLE);
 			case PRIEST -> s.is(Items.GOLD_INGOT) || s.is(Items.BREAD) || s.is(Items.CANDLE) || s.is(Items.PUMPKIN_PIE);
 			case SORTER -> s.is(Items.COPPER_INGOT) || s.is(Items.RAW_COPPER) || s.is(Items.HONEY_BOTTLE) || s.is(Items.COOKIE);
+			case TEACHER -> s.is(Items.BOOK) || s.is(Items.APPLE) || s.is(ItemTags.FLOWERS) || s.is(Items.COOKIE);
 			case UNEMPLOYED -> s.is(ItemTags.FLOWERS) || s.is(Items.COOKIE) || s.is(Items.BREAD) || s.is(Items.PUMPKIN_PIE);
 		};
 	}
@@ -2436,6 +2444,7 @@ public class HearthmanEntity extends PathfinderMob {
 			case HEALER -> "flowers, sweet berries, syrup and honey";
 			case PRIEST -> "gold, bread, candles and pumpkin pie";
 			case SORTER -> "copper, honey and cookies";
+			case TEACHER -> "books, apples, flowers and cookies";
 			case UNEMPLOYED -> "flowers, cookies, bread and pie";
 		};
 	}

@@ -34,7 +34,9 @@ public enum Job {
 	/** Copper villagers: carry full stacks between chests and keep the storage sorted. Never picked at random. */
 	SORTER("sorter", "Copper Sorter"),
 	/** Quit (or lost) their job: spends the whole day socialising, until something new comes along. */
-	UNEMPLOYED("unemployed", "Unemployed");
+	UNEMPLOYED("unemployed", "Unemployed"),
+	/** The village's one schoolteacher: teaches the toddlers from the bright morning until midday. */
+	TEACHER("teacher", "Teacher");
 
 	public final String id;
 	public final String title;
