@@ -193,6 +193,7 @@ public class CastlePiece extends ScatteredFeaturePiece {
 	private void doorAt(int x, int y, int z, Direction facing, DoorHingeSide hinge) {
 		set(x, y, z, door(facing, DoubleBlockHalf.LOWER, hinge));
 		set(x, y + 1, z, door(facing, DoubleBlockHalf.UPPER, hinge));
+		set(x, y + 2, z, Blocks.AIR);   // third block of headroom
 	}
 
 	private static BlockState banner(Direction facing) {

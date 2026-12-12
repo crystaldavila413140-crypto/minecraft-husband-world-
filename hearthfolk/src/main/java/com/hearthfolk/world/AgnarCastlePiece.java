@@ -15,6 +15,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -129,6 +131,17 @@ public class AgnarCastlePiece extends ScatteredFeaturePiece {
 				for (int z = 0; z < SZ_; z++) {
 					short id = DATA[(x * SY_ + y) * SZ_ + z];
 					if (id != 0) set(x, y - 1, z, PALETTE[id]);
+				}
+			}
+		}
+		// every doorway gets a third block of headroom for the taller villagers
+		for (int x = 0; x < SX_; x++) {
+			for (int y = 0; y < SY_; y++) {
+				for (int z = 0; z < SZ_; z++) {
+					BlockState s = PALETTE[DATA[(x * SY_ + y) * SZ_ + z]];
+					if (s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER) {
+						set(x, y, z, Blocks.AIR.defaultBlockState());   // the block above the door's top half
+					}
 				}
 			}
 		}

@@ -128,6 +128,11 @@ public class HamletPiece extends ScatteredFeaturePiece {
 		BlockPos p = at(x, y, z);
 		if (variant == 3 && state.is(Blocks.RED_MUSHROOM_BLOCK) && Math.floorMod(x * 7 + y * 13 + z * 11, 6) == 0) state = Blocks.MUSHROOM_STEM.defaultBlockState();
 		if (clip.isInside(p)) level.setBlock(p, skin(state), 2);
+		// villagers are tall: the block above a door's top half is always left open (three-high doorways)
+		if (state.getBlock() instanceof DoorBlock && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER) {
+			BlockPos q = at(x, y + 1, z);
+			if (clip.isInside(q)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+		}
 	}
 
 	private void set(int x, int y, int z, Block block) {
